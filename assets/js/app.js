@@ -832,7 +832,12 @@ function setOut(wrap, text, kind) {
 function pyStatusText() {
   if (pyStatus === 'boot') return '正在启动 Python 环境（第一次大约 5–15 秒）…';
   if (pyStatus === 'pkg') return `正在加载 ${pyPkgName || '所需库'}（第一次要从 CDN 下载，可能几十秒）…`;
+  if (pyStatus === 'error') return 'Python 环境正在重置…';
   return '正在运行…';
+}
+
+function isTimeoutError(e) {
+  return /运行超过|强制停止/.test(String(e && e.message || e || ''));
 }
 
 function normalizeOutput(s) {
@@ -900,8 +905,9 @@ async function judgeTask(wrap) {
       }
     }
   } catch (e) {
-    setOut(wrap, `<span class="o-label">环境出错</span>${esc(e.message || String(e))}`, 'err');
-    toast('Python 环境加载失败，请检查网络后刷新', 'warn');
+    const timeout = isTimeoutError(e);
+    setOut(wrap, `<span class="o-label">${timeout ? '运行超时' : '环境出错'}</span>${esc(e.message || String(e))}`, 'err');
+    toast(timeout ? '运行超过 30 秒，已强制停止；请检查是否有死循环或超长计算' : 'Python 环境加载失败，请检查网络后刷新', 'warn');
   } finally {
     wrap.dataset.busy = '0';
     judgeBtn.disabled = false;
@@ -958,7 +964,7 @@ async function runTaskOnly(wrap) {
       setOut(wrap, `<span class="o-label">输出</span>${esc(out || '(没有输出，代码正常执行完毕)')}`, '');
     }
   } catch (e) {
-    setOut(wrap, `<span class="o-label">环境出错</span>${esc(e.message || String(e))}`, 'err');
+    setOut(wrap, `<span class="o-label">${isTimeoutError(e) ? '运行超时' : '环境出错'}</span>${esc(e.message || String(e))}`, 'err');
   } finally {
     btn.disabled = false;
     if (judgeBtn) judgeBtn.disabled = false;
@@ -1174,9 +1180,10 @@ async function runInlineCode(btn) {
       out.innerHTML = `<span class="o-label">输出 · ${ms}ms</span>${esc(text || '(没有输出，代码正常执行完毕)')}`;
     }
   } catch (e) {
+    const timeout = isTimeoutError(e);
     out.className = 'cb-out err';
-    out.innerHTML = `<span class="o-label">环境出错</span>${esc(e.message || String(e))}`;
-    toast('Python 环境加载失败，请检查网络后刷新', 'warn');
+    out.innerHTML = `<span class="o-label">${timeout ? '运行超时' : '环境出错'}</span>${esc(e.message || String(e))}`;
+    toast(timeout ? '运行超过 30 秒，已强制停止；请检查是否有死循环或超长计算' : 'Python 环境加载失败，请检查网络后刷新', 'warn');
   } finally {
     btn.disabled = false;
   }
