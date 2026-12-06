@@ -1,0 +1,31 @@
+name: Import updated site
+
+on:
+  push:
+    paths-ignore:
+      - '.github/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and unpack site
+        run: |
+          curl -fL 'https://aka.doubaocdn.com/s/KYjLBHDzfU' -o /tmp/site.zip
+          unzip -o /tmp/site.zip -d "$GITHUB_WORKSPACE"
+      - name: Commit changes
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then
+            echo 'No changes to commit'
+          else
+            git commit -m 'Add progress export/import to course site [skip ci]'
+            git push
+          fi
