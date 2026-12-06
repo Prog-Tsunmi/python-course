@@ -84,6 +84,172 @@ function setNavActive(name) {
   if (cont) cont.href = '#/lesson/' + firstUnfinished().id;
 }
 
+/* ============================== 进度导出 / 导入 ============================== */
+
+const PROGRESS_APP_ID = 'xiaobai-python-course';
+const PROGRESS_FILE_VERSION = 1;
+
+function pad2(n) { return String(n).padStart(2, '0'); }
+
+function chapterDoneInSnapshot(ch, snap) {
+  const tasks = chapterTasks(ch);
+  return tasks.length
+    ? tasks.every(t => snap.task[t.id])
+    : !!snap.done[ch.id];
+}
+
+function exportProgress() {
+  const snap = progress.snapshot();
+  const payload = {
+    app: PROGRESS_APP_ID,
+    kind: 'progress',
+    v: PROGRESS_FILE_VERSION,
+    exportedAt: new Date().toISOString(),
+    site: location.origin + location.pathname,
+    counts: {
+      chapters: chapters.filter(c => chapterDoneInSnapshot(c, snap)).length,
+      tasks: chapters.reduce((n, c) => n + chapterTasks(c).filter(t => snap.task[t.id]).length, 0),
+      drafts: Object.keys(snap.drafts || {}).length
+    },
+    progress: snap
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const d = new Date();
+  const name = `xiaobai-python-progress-${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}.json`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(`已导出进度：${payload.counts.chapters} 节 / ${payload.counts.tasks} 题`);
+}
+
+function parseProgressFile(text) {
+  let obj;
+  try { obj = JSON.parse(text); } catch (e) { throw new Error('文件不是合法的 JSON'); }
+  if (!obj || typeof obj !== 'object') throw new Error('文件内容为空或格式不对');
+  if (obj.app && obj.app !== PROGRESS_APP_ID) throw new Error('这不是本站导出的进度文件');
+  const root = obj.progress && typeof obj.progress === 'object' ? obj.progress : obj;
+  const version = Number(obj.v != null ? obj.v : root.v);
+  if (version !== PROGRESS_FILE_VERSION) throw new Error('进度文件版本不支持（需要 v1）');
+  if (!root.done && !root.task && !root.drafts) throw new Error('文件里没有可识别的学习进度');
+
+  const chapterIds = new Set(chapters.map(c => c.id));
+  const taskIds = new Set(chapters.flatMap(c => chapterTasks(c).map(t => t.id)));
+  const done = {};
+  const task = {};
+  const drafts = {};
+  let ignored = 0;
+
+  Object.keys(root.done || {}).forEach(id => {
+    if (root.done[id] && chapterIds.has(id)) done[id] = true; else ignored++;
+  });
+  Object.keys(root.task || {}).forEach(id => {
+    if (root.task[id] && taskIds.has(id)) task[id] = true; else ignored++;
+  });
+  Object.keys(root.drafts || {}).forEach(id => {
+    const code = root.drafts[id];
+    if (typeof code === 'string' && taskIds.has(id) && code) drafts[id] = code; else ignored++;
+  });
+
+  const last = chapterIds.has(root.last) ? root.last : null;
+  const snap = { v: PROGRESS_FILE_VERSION, done, task, drafts, last, free: !!root.free, updated: 0 };
+  return {
+    snap,
+    ignored,
+    exportedAt: obj.exportedAt || null,
+    counts: {
+      chapters: chapters.filter(c => chapterDoneInSnapshot(c, snap)).length,
+      tasks: Object.keys(task).length,
+      drafts: Object.keys(drafts).length
+    }
+  };
+}
+
+function pickProgressFile() {
+  return new Promise(resolve => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'application/json,.json';
+    input.style.display = 'none';
+    document.body.appendChild(input);
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0];
+      input.remove();
+      resolve(file || null);
+    });
+    input.click();
+  });
+}
+
+async function importProgress() {
+  const file = await pickProgressFile();
+  if (!file) return;
+  let parsed;
+  try {
+    parsed = parseProgressFile(await file.text());
+  } catch (e) {
+    toast(e.message || '导入失败：文件格式不对', 'warn');
+    return;
+  }
+  openImportDialog(parsed, file.name);
+}
+
+function openImportDialog(parsed, fileName) {
+  const { counts, ignored } = parsed;
+  const when = parsed.exportedAt ? new Date(parsed.exportedAt) : null;
+  const whenText = when && !isNaN(when) ? when.toLocaleString('zh-CN') : '未知时间';
+  const mask = document.createElement('div');
+  mask.className = 'modal-mask';
+  mask.innerHTML = `
+    <div class="modal-card import-card" role="dialog" aria-modal="true" aria-labelledby="import-title">
+      <h3 id="import-title">导入学习进度</h3>
+      <div class="import-file">文件：${esc(fileName)}</div>
+      <div class="import-stats">
+        <span><b>${counts.chapters}</b> 节已完成</span>
+        <span><b>${counts.tasks}</b> 题已通过</span>
+        <span><b>${counts.drafts}</b> 份草稿</span>
+      </div>
+      <div class="import-note">导出时间：${esc(whenText)}${ignored ? ` · 已忽略 ${ignored} 条无法对应到当前课程的记录` : ''}</div>
+      <div class="import-modes">
+        <label class="import-mode">
+          <input type="radio" name="import-mode" value="merge" checked>
+          <span><b>合并</b><small>保留现有进度，把文件里的完成状态和草稿并进来</small></span>
+        </label>
+        <label class="import-mode">
+          <input type="radio" name="import-mode" value="overwrite">
+          <span><b>覆盖</b><small>用文件里的进度替换当前进度，适合恢复备份</small></span>
+        </label>
+      </div>
+      ${counts.drafts ? `<label class="import-drafts"><input type="checkbox" id="import-drafts" checked> 同时导入 ${counts.drafts} 份代码草稿</label>` : ''}
+      <p class="import-warn">导入后当前页面会立即刷新；建议先导出一次现有进度做备份。</p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" data-modal="cancel">取消</button>
+        <button class="btn btn-primary" data-modal="confirm">确认导入</button>
+      </div>
+    </div>`;
+  document.body.appendChild(mask);
+
+  const close = () => { mask.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
+  mask.querySelector('[data-modal="cancel"]').onclick = close;
+  mask.querySelector('[data-modal="confirm"]').onclick = () => {
+    const mode = mask.querySelector('input[name="import-mode"]:checked').value;
+    const draftsBox = mask.querySelector('#import-drafts');
+    const includeDrafts = draftsBox ? draftsBox.checked : false;
+    progress.applySnapshot(parsed.snap, { mode, includeDrafts });
+    close();
+    route(true);
+    window.scrollTo({ top: 0 });
+    toast(mode === 'overwrite' ? '进度已覆盖，页面已刷新' : '进度已合并，页面已刷新');
+  };
+}
+
 /* ============================== 首页 ============================== */
 
 function renderAbout() {
@@ -138,6 +304,17 @@ function renderAbout() {
           <li>侧栏底部有「重置学习进度」，会清空所有记录。</li>
         </ul>
 
+        <h2>备份与迁移</h2>
+        <ul>
+          <li>侧栏底部或本页下方可以<strong>导出进度</strong>：生成一个 JSON 文件，含完成状态、每道题草稿、上次访问章节。</li>
+          <li><strong>导入进度</strong>时可以选择「合并」（保留本机进度、取并集）或「覆盖」（整体恢复备份），并决定是否带入代码草稿。</li>
+          <li>适合换电脑、换浏览器、重装系统前备份；导入完成后页面会立即刷新。</li>
+        </ul>
+        <div class="about-backup">
+          <button class="btn btn-sm" data-act="export-progress">导出当前进度</button>
+          <button class="btn btn-sm" data-act="import-progress">导入进度文件</button>
+        </div>
+
         <h2>已知限制（重要）</h2>
         <ul>
           <li><strong>需要联网</strong>：Pyodide 运行时与 pandas / beautifulsoup4 从 CDN 下载，第一次点运行要等几秒到几十秒。</li>
@@ -152,6 +329,7 @@ function renderAbout() {
         <p style="margin-top:32px"><a class="btn btn-primary" href="#/">开始学习 →</a></p>
       </main>
     </div>`;
+  bindCommonEvents();
 }
 
 function renderHome() {
@@ -311,6 +489,10 @@ function renderLesson(ch) {
             <a class="btn" href="#/">回到课程目录</a>
             <button class="btn btn-ghost" data-act="free-mode">解锁全部章节（自由浏览）</button>
           </div>
+          <div class="lock-tools">
+            <button class="link-btn" data-act="import-progress">导入进度</button>
+            <button class="link-btn" data-act="export-progress">导出当前进度</button>
+          </div>
         </div>
       </div>`;
     bindCommonEvents();
@@ -444,8 +626,10 @@ function renderSidebar(ch) {
     }).join('')}
     <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
       <a class="sb-item" href="#/"><span class="sb-num">↩</span><span class="sb-name">全部课程目录</span></a>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+      <div class="sb-tools">
         <button class="link-btn" data-act="free-mode">${progress.isFree() ? '恢复闯关模式' : '解锁全部章节'}</button>
+        <button class="link-btn" data-act="export-progress">导出进度</button>
+        <button class="link-btn" data-act="import-progress">导入进度</button>
         <button class="link-btn" data-act="reset-progress">重置学习进度</button>
       </div>
     </div>
@@ -842,6 +1026,12 @@ function bindCommonEvents() {
       toast(progress.isFree() ? '已切换为自由浏览：全部章节解锁' : '已恢复闯关模式');
       route(true);
     };
+  });
+  document.querySelectorAll('[data-act="export-progress"]').forEach(btn => {
+    btn.onclick = exportProgress;
+  });
+  document.querySelectorAll('[data-act="import-progress"]').forEach(btn => {
+    btn.onclick = importProgress;
   });
   document.querySelectorAll('[data-act="reset-progress"]').forEach(btn => {
     btn.onclick = () => {

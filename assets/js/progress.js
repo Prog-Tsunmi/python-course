@@ -62,6 +62,41 @@ export const progress = {
     persist();
   },
 
+  snapshot() {
+    return JSON.parse(JSON.stringify(state));
+  },
+
+  // 把外部导入的数据写回本地；mode=merge 取并集，overwrite 整体替换
+  applySnapshot(snap, { mode = 'merge', includeDrafts = true } = {}) {
+    const prev = this.snapshot();
+    const incoming = {
+      v: 1,
+      done: { ...(snap.done || {}) },
+      task: { ...(snap.task || {}) },
+      drafts: { ...(snap.drafts || {}) },
+      last: snap.last || null,
+      free: !!snap.free,
+      updated: Date.now()
+    };
+    if (mode === 'overwrite') {
+      state = {
+        ...incoming,
+        drafts: includeDrafts ? incoming.drafts : prev.drafts
+      };
+    } else {
+      state = {
+        ...state,
+        done: { ...state.done, ...incoming.done },
+        task: { ...state.task, ...incoming.task },
+        drafts: includeDrafts ? { ...state.drafts, ...incoming.drafts } : state.drafts,
+        last: incoming.last || state.last,
+        updated: Date.now()
+      };
+    }
+    persist();
+    return prev;
+  },
+
   reset() {
     state = blank();
     persist();

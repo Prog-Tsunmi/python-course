@@ -570,3 +570,38 @@ button{font-family:inherit}
 /* 键盘焦点可见，鼠标点击时不出现多余边框 */
 a:focus-visible,button:focus-visible,.sb-item:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
 .ed-area:focus-visible{outline:1px solid var(--accent-line);outline-offset:-1px}
+
+/* ---------- 进度导出 / 导入 ---------- */
+.sb-tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.about-backup{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 4px}
+
+.modal-mask{
+  position:fixed;inset:0;z-index:95;background:rgba(2,6,24,.72);
+  backdrop-filter:blur(4px);display:grid;place-items:center;padding:20px;
+}
+.modal-card{
+  width:min(560px,100%);max-height:calc(100dvh - 40px);overflow-y:auto;
+  background:var(--surface);border:1px solid var(--line-strong);border-radius:16px;
+  box-shadow:var(--shadow);padding:24px;
+}
+.import-card h3{margin:0 0 6px;color:var(--fg);font-size:18px}
+.import-file{font-family:var(--font-mono);font-size:12px;color:var(--fg-subtle);word-break:break-all}
+.import-stats{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 6px}
+.import-stats span{font-size:12.5px;color:var(--fg-muted);background:var(--raised);border:1px solid var(--line);border-radius:999px;padding:5px 11px}
+.import-stats b{color:var(--accent-strong);font-family:var(--font-mono)}
+.import-note{font-size:12px;color:var(--fg-faint);line-height:1.7}
+.import-modes{display:flex;flex-direction:column;gap:8px;margin:16px 0 4px}
+.import-mode{display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:rgba(2,6,24,.3)}
+.import-mode:has(input:checked){border-color:var(--accent-line);background:var(--accent-soft)}
+.import-mode input{margin-top:3px;accent-color:var(--accent)}
+.import-mode span{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--fg-body)}
+.import-mode small{font-size:11.5px;color:var(--fg-subtle);line-height:1.6}
+.import-drafts{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--fg-muted);margin:10px 0 0}
+.import-drafts input{accent-color:var(--accent)}
+.import-warn{font-size:12px;color:var(--fg-faint);line-height:1.7;margin:14px 0 0}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+@media(max-width:720px){
+  .modal-card{padding:20px 16px}
+  .modal-actions .btn{flex:1}
+}
+.lock-tools{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:14px}
