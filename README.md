@@ -18,7 +18,8 @@ python-course/
 │   │   └── style.css           # 全站样式（深色主题、三栏章节布局、代码块、练习卡、响应式）
 │   └── js/
 │       ├── app.js              # 路由、首页、章节页渲染、判题、解锁、交互（ES module 入口）
-│       ├── pyRunner.js         # Pyodide 加载 + 执行/判题 harness（含 out_text 捕获）
+│       ├── pyRunner.js         # 主线程侧：Worker 生命周期、超时、串行队列、对外 API
+│       ├── pyWorker.js         # Web Worker 内：加载 Pyodide、执行代码与判题 harness
 │       ├── progress.js         # localStorage 进度层（完成、草稿、解锁、重置、快照导入）
 │       └── highlight.js        # 自包含 Python 语法高亮（无第三方依赖）
 ├── content/
@@ -32,6 +33,7 @@ python-course/
 │   ├── dump-tasks.mjs          # 把全部题目导出成 /tmp/tasks.json
 │   ├── validate.py             # 用本机 Python 跑「参考答案 + 判题脚本」，确认每题必过
 │   ├── browser-test.py         # Playwright 端到端测试（首页/判题/解锁/刷新/草稿）
+│   ├── dump-blocks.mjs         # 把可运行的示例代码块导出成 /tmp/blocks.json
 │   └── run-blocks.py           # 批量执行全部示例代码块
 ├── package.json                # 只为了让 Node 把 content/*.js 当 ES module，站点本身不依赖 Node
 └── README.md
@@ -122,8 +124,9 @@ npx serve .          # 或 npx http-server -p 8000
 }
 ```
 
-执行流程（见 `pyRunner.js` 的 `HARNESS`）：
+执行流程（`pyRunner.js` 负责调度，`pyWorker.js` 里的 `HARNESS` 负责执行）：
 
+0. Pyodide 和用户代码都跑在独立的 Web Worker 里；主线程只负责发消息、显示状态和 30 秒超时计时。超时后直接 `terminate()` Worker，死循环不会冻结页面；下一次运行会自动重建运行环境。
 1. 用户代码编译时带 `ast.PyCF_ALLOW_TOP_LEVEL_AWAIT`，所以 `async/await` 章节可以直接写顶层 `await`。
 2. 在一个**全新的命名空间** `{"__name__": "__main__"}` 里 `exec`，两次运行之间不串变量。
 3. `print` 被 tee 到缓冲区，运行结束后赋予 `out_text`，判题脚本可以断言输出内容。
@@ -138,7 +141,7 @@ npx serve .          # 或 npx http-server -p 8000
 
 ### 第三方包
 
-`ensurePackages()` 先 `pyodide.loadPackage(name)`；如果官方分发里没有这个包，自动兜底用 `micropip.install(name)`。进入章节时会在后台预取本章需要的包，避免点「运行」才开始下载。
+`ensurePackages()` 在 Worker 内先 `pyodide.loadPackage(name)`；如果官方分发里没有这个包，自动兜底用 `micropip.install(name)`。进入章节时会在后台预取本章需要的包，避免点「运行」才开始下载。
 
 ---
 
@@ -177,6 +180,7 @@ python3 -m http.server 8123 &
 python3 tools/browser-test.py
 
 # 4) 批量跑全部可运行示例代码块
+node tools/dump-blocks.mjs
 python3 tools/run-blocks.py
 ```
 
@@ -186,7 +190,8 @@ python3 tools/run-blocks.py
 - 浏览器端：首页 5 个板块、54 节、117 题；章节页侧栏 15 项（14 节 + 全部目录）；
 - `basic00` 标记完成 → `basic01` 解锁 → 两题连续通过 → 章节「✓ 已通关」→ 下一节按钮可点；
 - 刷新后章节状态、题目状态、草稿代码都还在；刷新后直接访问 `basic02` 也正常；
-- 自由模式可解锁锁定章节；pandas 判题通过（首次约 8 秒，含加载）；示例代码块内联运行有输出；控制台 0 报错；
+- 自由模式可解锁锁定章节；pandas 判题通过（首次约 10.7 秒，含加载）；示例代码块内联运行有输出；控制台 0 报错；
+- 死循环 `while True: pass` 会在 30 秒后被强制终止并提示，页面不冻结；随后再运行普通代码能正常恢复；
 - 进度导出/导入：导出文件元信息与统计正确；空进度合并后完成状态、草稿、顶部进度一致；覆盖模式正确替换完成状态、未勾草稿时保留本机草稿；非法文件被拒绝且不弹确认框；
 - 54 章逐页渲染无异常；102 个「可运行」代码块在浏览器里批量执行，0 报错；另有 32 个代码块不给运行按钮（依赖 input()、sqlite3、真实网络/文件，或本身就是故意展示报错的片段）。
 
@@ -205,7 +210,8 @@ python3 tools/run-blocks.py
 9. **判题是「跑断言」而不是沙箱**：判题脚本与用户代码在同一命名空间，用户理论上可以改写判题用到的变量。这是学习站，不是考试系统。
 10. **没有账号、没有排行榜、没有后端**：这是给个人网站用的静态站，全部逻辑在浏览器里。
 11. **首次加载慢**：Pyodide 冷启动 5–20 秒（网络差更久），属正常现象；页面会显示状态文案。
-12. **移动端**：布局做了响应式（<1080px 折叠侧栏、<720px 单栏），但手机上写代码体验有限，建议桌面端学习。
+12. **单次运行最多 30 秒**：代码在 Web Worker 里执行，超过 30 秒会被强制停止并提示「是否有死循环或超长计算」。这是为了保护页面不被卡死；正常练习远低于这个上限。确实需要跑更久的计算，请拆小或在本机运行。
+13. **移动端**：布局做了响应式（<1080px 折叠侧栏、<720px 单栏），但手机上写代码体验有限，建议桌面端学习。
 
 ---
 

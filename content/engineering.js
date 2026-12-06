@@ -369,7 +369,7 @@ logger.info("服务启动，端口 %s", 8000)`,
     tasks: [
       {
         id: 'eng26-t1', title: '用 logging 替代 print', mode: 'tests',
-        prompt: '<p>导入 <code>logging</p><p>用 <code>logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(message)s")</p><p>创建 logger 名为 <code>"app"</p><p>依次记录：INFO <code>启动</code>、WARNING <code>磁盘不足</code>、ERROR <code>写入失败</code>。</p>',
+        prompt: '<p>导入 <code>logging</code></p><p>用 <code>logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(message)s")</code></p><p>创建 logger 名为 <code>"app"</code></p><p>依次记录：INFO <code>启动</code>、WARNING <code>磁盘不足</code>、ERROR <code>写入失败</code>。</p>',
         starter: 'import logging\n\n# 配置\n\nlog = logging.getLogger("app")\n# 三条日志\n',
         tests: String.raw`import logging
 log = logging.getLogger("app")
@@ -402,7 +402,7 @@ log.error("写入失败")`
       },
       {
         id: 'eng26-t2', title: '捕获异常并写进日志', mode: 'tests',
-        prompt: '<p>写函数 <code>safe_divide(a, b)</p><p>正常返回 <code>a / b</code>；当 <code>b == 0</code> 时，用 <code>log.exception</code> 记录异常并返回 <code>None</code>（日志里要能看到 traceback）。</p>',
+        prompt: '<p>写函数 <code>safe_divide(a, b)</code></p><p>正常返回 <code>a / b</code>；当 <code>b == 0</code> 时，用 <code>log.exception</code> 记录异常并返回 <code>None</code>（日志里要能看到 traceback）。</p>',
         starter: 'import logging\nlog = logging.getLogger("calc")\n\ndef safe_divide(a, b):\n    pass\n\nprint(safe_divide(10, 2))\nprint(safe_divide(10, 0))\n',
         tests: String.raw`import logging
 assert safe_divide(10, 2) == 5.0, "正常除法应返回 5.0"

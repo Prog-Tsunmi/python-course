@@ -1,4 +1,5 @@
 // Pyodide 运行器：在浏览器里本地执行 Python，并用「隐藏判题脚本」自动判分
+// 真正执行放在 Web Worker 里：死循环/超长计算可以直接 terminate 掉，不会把整个页面卡死
 const VERSION = 'v0.26.4';
 // jsDelivr 有多个接入节点，国内网络下速度差别很大：按顺序试，先用能通的
 const BASES = [
@@ -6,11 +7,11 @@ const BASES = [
   `https://testingcf.jsdelivr.net/pyodide/${VERSION}/full/`,
   `https://cdn.jsdelivr.net/pyodide/${VERSION}/full/`,
 ];
-let BASE = BASES[0];
 
-let pyodide = null;
-let booting = null;
-const loadedPkgs = new Set();
+const RUN_TIMEOUT_MS = 30000;
+const PKG_TIMEOUT_MS = 90000;
+const BOOT_TIMEOUT_MS = 90000;
+
 let statusCb = () => {};
 
 // 统一的执行入口：支持普通代码，也支持顶层 await（async 章节）
@@ -81,126 +82,145 @@ await __py_harness__()
 
 export function setStatusHandler(fn) { statusCb = fn || (() => {}); }
 
-function loadScript(src, timeout = 12000) {
-  return new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = src;
-    s.async = true;
-    const timer = setTimeout(() => { s.remove(); reject(new Error(`加载超时：${src}`)); }, timeout);
-    s.onload = () => { clearTimeout(timer); resolve(); };
-    s.onerror = () => { clearTimeout(timer); s.remove(); reject(new Error(`无法加载 ${src}`)); };
-    document.head.appendChild(s);
+/* ============================== Worker 生命周期 ============================== */
+
+let worker = null;
+let ready = false;
+let readyPromise = null;
+let readyResolve = null;
+let readyReject = null;
+let readyTimer = null;
+let seq = 0;
+const pending = new Map();
+let execQueue = Promise.resolve();
+
+function resetWorker(reason) {
+  ready = false;
+  if (readyTimer) clearTimeout(readyTimer);
+  readyTimer = null;
+  readyResolve = null;
+  if (readyReject) {
+    try { readyReject(reason instanceof Error ? reason : new Error(String(reason || 'Python 运行环境已重置'))); } catch (e) {}
+  }
+  readyReject = null;
+  readyPromise = null;
+  if (worker) {
+    try { worker.terminate(); } catch (e) {}
+  }
+  worker = null;
+  for (const { reject, timer } of pending.values()) {
+    clearTimeout(timer);
+    try { reject(new Error('Python 运行环境已重置，请重试')); } catch (e) {}
+  }
+  pending.clear();
+}
+
+function handleMessage(e) {
+  const msg = e.data || {};
+  if (msg.type === 'status') {
+    statusCb(msg.s, msg.pkg);
+    return;
+  }
+  if (msg.type === 'error' && !msg.id) {
+    const err = new Error(msg.message || 'Python 运行环境加载失败');
+    resetWorker(err);
+    statusCb('error');
+    return;
+  }
+  if (msg.type === 'ready') {
+    ready = true;
+    if (readyTimer) clearTimeout(readyTimer);
+    readyTimer = null;
+    if (readyResolve) {
+      const fn = readyResolve;
+      readyResolve = null;
+      readyPromise = null;
+      readyReject = null;
+      fn();
+    }
+    statusCb('ready');
+    return;
+  }
+  const item = pending.get(msg.id);
+  if (!item) return;
+  pending.delete(msg.id);
+  clearTimeout(item.timer);
+  if (msg.type === 'result') item.resolve(msg.result);
+  else item.reject(new Error(msg.message || 'Python Worker 执行失败'));
+}
+
+function bootWorker() {
+  worker = new Worker(new URL('./pyWorker.js', import.meta.url));
+  worker.addEventListener('message', handleMessage);
+  worker.addEventListener('error', (e) => {
+    const err = new Error('Python Worker 出错：' + (e.message || '未知错误'));
+    resetWorker(err);
+    statusCb('error');
+  });
+  statusCb('boot');
+  worker.postMessage({ type: 'init', harness: HARNESS, bases: BASES, version: VERSION });
+  readyPromise = new Promise((resolve, reject) => {
+    readyResolve = resolve;
+    readyReject = reject;
+  });
+  readyTimer = setTimeout(() => {
+    resetWorker(new Error('Python 运行环境加载超时，请检查网络'));
+  }, BOOT_TIMEOUT_MS);
+}
+
+function ensureWorker() {
+  if (worker && ready) return Promise.resolve(worker);
+  if (worker && readyPromise) return readyPromise;
+  bootWorker();
+  return readyPromise;
+}
+
+function callWorker(payload, timeoutMs, timeoutMessage) {
+  return ensureWorker().then(w => {
+    if (!w) throw new Error('Python 运行环境不可用');
+    const id = ++seq;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        resetWorker(new Error(timeoutMessage));
+        statusCb('error');
+        reject(new Error(timeoutMessage));
+      }, timeoutMs);
+      pending.set(id, { resolve, reject, timer });
+      w.postMessage({ ...payload, id });
+    });
   });
 }
 
-async function loadRuntime() {
-  let lastErr = null;
-  for (const base of BASES) {
-    try {
-      await loadScript(base + 'pyodide.js');
-      BASE = base;
-      return;
-    } catch (e) {
-      lastErr = e;
-    }
-  }
-  throw lastErr || new Error('所有 Pyodide CDN 节点都不可用');
-}
-
-export async function ensurePyodide() {
-  if (pyodide) return pyodide;
-  if (booting) return booting;
-
-  booting = (async () => {
-    statusCb('boot');
-    if (!window.loadPyodide) await loadRuntime();
-    const py = await window.loadPyodide({ indexURL: BASE });
-    pyodide = py;
-    statusCb('ready');
-    return py;
-  })();
-
-  try {
-    return await booting;
-  } catch (e) {
-    booting = null;
-    statusCb('error');
-    throw new Error(
-      'Python 运行环境加载失败：' + (e && e.message ? e.message : e) +
-      '\n常见原因：网络无法访问 jsDelivr（Pyodide 从 CDN 加载），或被公司/校园网拦截。站点会自动尝试 gcore / testingcf / cdn 三个节点。' +
-      '\n可以换网络后刷新重试。'
-    );
-  }
-}
+/* ============================== 对外 API ============================== */
 
 export async function ensurePackages(packages = []) {
-  const py = await ensurePyodide();
-  for (const name of packages) {
-    if (loadedPkgs.has(name)) continue;
-    statusCb('pkg', name);
-    try {
-      await py.loadPackage(name, { messageCallback: () => {} });
-    } catch (err) {
-      // 兜底：Pyodide 自带的包里没有时，用 micropip 从 PyPI 装纯 Python 包
-      statusCb('pkg', name + '（改用 micropip）');
-      await py.loadPackage('micropip', { messageCallback: () => {} });
-      const micropip = py.pyimport('micropip');
-      await micropip.install(name);
-    }
-    loadedPkgs.add(name);
-  }
-  statusCb('ready');
+  const names = [...new Set(packages || [])];
+  if (!names.length) return;
+  await ensureWorker();
+  await callWorker({ type: 'packages', packages: names }, PKG_TIMEOUT_MS, '依赖库加载超时，请检查网络后重试');
 }
 
-function collectStdout(py) {
-  const buf = { chunks: [] };
-  py.setStdout({ batched: (s) => buf.chunks.push(s) });
-  py.setStderr({ batched: (s) => buf.chunks.push(s) });
-  return buf;
+export function execute(source, opts = {}) {
+  const job = execQueue.then(() => executeExclusive(source, opts));
+  execQueue = job.then(() => {}, () => {});
+  return job;
 }
 
-/**
- * 执行代码
- * @param {string} source 用户代码
- * @param {{tests?: string, packages?: string[]}} opts
- * @returns {{status:'ok'|'error'|'pass'|'fail', message:string, line:number, output:string}}
- */
-export async function execute(source, opts = {}) {
-  const py = await ensurePyodide();
-  await ensurePackages(opts.packages || []);
-
-  py.globals.set('__SRC__', source);
-  py.globals.set('__TSTS__', opts.tests || '');
-
-  const buf = collectStdout(py);
-  try {
-    await py.runPythonAsync(HARNESS);
-  } catch (e) {
-    return {
-      status: 'error',
-      message: '执行环境异常：' + (e && e.message ? e.message : String(e)),
-      line: 0,
-      output: buf.chunks.join('')
-    };
-  }
-
-  const text = buf.chunks.join('');
-  const idx = text.lastIndexOf('__PYRESULT__');
-  if (idx === -1) {
-    return { status: 'error', message: '没有得到运行结果（可能是代码被强制中断）', line: 0, output: text };
-  }
-  let res = { status: 'error', message: '结果解析失败', line: 0 };
-  try {
-    res = JSON.parse(text.slice(idx + '__PYRESULT__'.length).trim());
-  } catch (e) { /* 保留默认 */ }
-  // 以 tee 捕获的文本为准：Pyodide 的 batched stdout 会丢掉换行
-  const output = typeof res.stdout === 'string' ? res.stdout : text.slice(0, idx);
-  return { ...res, output };
+async function executeExclusive(source, opts = {}) {
+  await ensureWorker();
+  const result = await callWorker({
+    type: 'run',
+    source,
+    tests: opts.tests || '',
+    packages: opts.packages || [],
+  }, RUN_TIMEOUT_MS, '运行超过 30 秒，已强制停止；请检查代码里是否有死循环或超长计算');
+  return result;
 }
 
-export function isReady() { return !!pyodide; }
+export function isReady() { return ready; }
 
-/** 首页预热：把 Pyodide 提前下载好，用户点「运行」时更快 */
+/** 首页预热：把 Pyodide 和 Worker 提前启动好，用户点「运行」时更快 */
 export function warmup() {
-  ensurePyodide().catch(() => {});
+  ensureWorker().catch(() => {});
 }

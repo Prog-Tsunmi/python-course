@@ -5,16 +5,20 @@ function blank() {
   return { v: 1, done: {}, task: {}, drafts: {}, last: null, free: false, updated: 0 };
 }
 
+function isPlainObject(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+
 function read() {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return blank();
     const p = JSON.parse(raw);
-    if (!p || typeof p !== 'object') return blank();
-    p.done = p.done || {};
-    p.task = p.task || {};
-    p.drafts = p.drafts || {};
+    if (!isPlainObject(p)) return blank();
+    // 容错：旧数据 / 手改过的 localStorage 里字段类型可能不对，逐项归一化，不要因为一个字段坏掉清空全部进度
+    p.done = isPlainObject(p.done) ? p.done : {};
+    p.task = isPlainObject(p.task) ? p.task : {};
+    p.drafts = isPlainObject(p.drafts) ? p.drafts : {};
     p.free = !!p.free;
+    if (typeof p.last !== 'string') p.last = null;
     return p;
   } catch (e) {
     console.warn('读取学习进度失败，已重置：', e);
@@ -23,14 +27,43 @@ function read() {
 }
 
 let state = read();
+let saveTimer = null;
 
-function persist() {
+function write() {
   state.updated = Date.now();
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch (e) {
     console.warn('保存学习进度失败（可能是浏览器禁用了本地存储）：', e);
   }
+}
+
+function persist() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  write();
+}
+
+// 输入代码时逐字写 localStorage 会卡；内存里立刻更新，落盘合并成一次，并在关页/切后台时强制写完
+function schedulePersist() {
+  state.updated = Date.now();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { saveTimer = null; write(); }, 250);
+}
+
+function flushPersist() {
+  if (!saveTimer) return;
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  write();
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushPersist);
+  window.addEventListener('beforeunload', flushPersist);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushPersist();
+  });
 }
 
 export const progress = {
@@ -59,7 +92,7 @@ export const progress = {
   setDraft(id, code) {
     if (code) state.drafts[id] = code;
     else delete state.drafts[id];
-    persist();
+    schedulePersist();
   },
 
   snapshot() {
@@ -99,8 +132,9 @@ export const progress = {
 
   reset() {
     state = blank();
-    persist();
-    try { localStorage.removeItem(KEY); } catch (e) {}
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    try { localStorage.removeItem(KEY); } catch (e) { persist(); }
   },
 
   exportText() {

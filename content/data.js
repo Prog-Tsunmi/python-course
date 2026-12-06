@@ -42,7 +42,7 @@ df = pd.DataFrame({
 print(df)
 print(df["amount"].sum())
 print(df["amount"].mean())`,
-          out: '   item category  amount\n0   早餐       吃饭      12\n1   午餐       吃饭      28\n2   地铁       交通       6\n3  笔记本       学习      35\n81\n20.25'
+          out: "  item category  amount\n0   早餐       吃饭      12\n1   午餐       吃饭      28\n2   地铁       交通       6\n3  笔记本       学习      35\n81\n20.25"
         }],
         tip: 'pandas 的默认显示会省略中间行。想看全部用 <code>pd.set_option("display.max_rows", None)</code>，或 <code>print(df.to_string())</code>。'
       },
@@ -50,7 +50,7 @@ print(df["amount"].mean())`,
         h: '一个完整的小分析',
         p: [
           '把六个步骤走一遍：问题「哪类支出最多」→ 读数据 → 看结构 → 检查空值 → 分组求和 → 排序输出。',
-          '注意最后的输出是「结论」，不是「一堆数字」：<strong>吃饭 40 元，占 49.4%，是最主要支出</strong>。',
+          '注意最后的输出是「结论」，不是「一堆数字」：<strong>吃饭 60 元，占 41.1%，是最主要支出</strong>。',
         ],
         code: [{
           cap: '六步走完', run: true, packages: ['pandas'],
@@ -74,7 +74,7 @@ print(df.isna().sum())
 by_cat = df.groupby("category")["amount"].sum().sort_values(ascending=False)
 print(by_cat)
 print(f"最高类别：{by_cat.index[0]}，占 {by_cat.iloc[0] / df['amount'].sum():.1%}")`,
-          out: '(6, 3)\nitem        object\ncategory    object\namount       int64\n...\ncategory\n吃饭    60\n娱乐    45\n学习    35\n交通     6\n最高类别：吃饭，占 49.4%'
+          out: "(6, 3)\nitem        object\ncategory    object\namount       int64\ndtype: object\nitem        0\ncategory    0\namount      0\ndtype: int64\ncategory\n吃饭    60\n娱乐    45\n学习    35\n交通     6\nName: amount, dtype: int64\n最高类别：吃饭，占 41.1%"
         }],
         warn: '不要把「读进来就能算」当成理所当然：金额列如果是字符串，<code>sum()</code> 会拼接而不是相加。先检查 <code>dtypes</code>。'
       }
@@ -370,7 +370,7 @@ print("标准差：", round(amounts.std(), 2))
 
 print("占比：")
 print((amounts / amounts.sum()).round(2).head())`,
-          out: 'count   10.00\nmean    23.80\nstd     17.52\nmin      6.00\n25%     10.25\n50%     17.50\n75%     31.25\nmax     60.00\n...'
+          out: "count    10.00\nmean     23.80\nstd      18.01\nmin       6.00\n25%       9.75\n50%      17.50\n75%      33.25\nmax      60.00\ndtype: float64\n25% 分位： 9.75\n75% 分位： 33.25\n标准差： 18.01\n占比：\n0    0.05\n1    0.12\n2    0.03\n3    0.15\n4    0.08\ndtype: float64"
         }],
         tip: '标准差默认是「样本标准差」（分母 n-1）。计算总体标准差要 <code>std(ddof=0)</code>，别在报告里混用。'
       },
@@ -454,7 +454,7 @@ print(df["amount"].fillna(df["amount"].mean()).round(2))
 print(df["category"].fillna("未知"))
 print(df.dropna().shape)
 print(df.dropna(subset=["amount"]).shape)`,
-          out: '   item  amount category\n0   早餐    12.0      吃饭\n1   午餐     NaN      吃饭\n2   地铁     6.0      交通\n3   晚餐    28.0      NaN\nitem        0\namount      1\ncategory    1\n...'
+          out: "  item  amount category\n0   早餐    12.0       吃饭\n1   午餐     NaN       吃饭\n2   地铁     6.0       交通\n3   晚餐    28.0      NaN\nitem        0\namount      1\ncategory    1\ndtype: int64\n0    12.00\n1    15.33\n2     6.00\n3    28.00\nName: amount, dtype: float64\n0    吃饭\n1    吃饭\n2    交通\n3    未知\nName: category, dtype: object\n(2, 3)\n(3, 3)"
         }],
         warn: '不要直接 <code>df.dropna()</code> 了事：它会把「只缺一个字段」的整行都删掉。先看缺失分布，再决定按列还是按行处理。'
       },
@@ -485,7 +485,7 @@ print(df["amount"].sum())
 prices = pd.Series(["¥1,299", "¥59", "暂无"])
 clean = pd.to_numeric(prices.str.replace("¥", "").str.replace(",", ""), errors="coerce")
 print(clean)`,
-          out: "2\n   item  amount\n0   早餐      12\n2   地铁       6\nfloat64\n18.0\n0    1299.0\n1      59.0\n2       NaN\ndtype: float64"
+          out: "1\n  item amount\n0   早餐     12\n2   地铁      6\nfloat64\n18.0\n0    1299.0\n1      59.0\n2       NaN\ndtype: float64"
         }],
         tip: '<code>pd.to_numeric(errors="coerce")</code> 会把无法转换的值变成 NaN，是处理脏数字列最稳的方式。'
       },
@@ -508,7 +508,7 @@ print(q1, q3, iqr, low, high)
 normal = amounts[(amounts >= low) & (amounts <= high)]
 print("剔除 1 个异常后均值：", round(normal.mean(), 2))
 print("原始均值：", round(amounts.mean(), 2))`,
-          out: '10.25 41.25 31.0 -36.25 87.75\n剔除 1 个异常后均值： 25.44\n原始均值： 1022.8'
+          out: "12.75 42.5 29.75 -31.875 87.125\n剔除 1 个异常后均值： 25.44\n原始均值： 1022.8"
         }],
         warn: '不要为了「让平均好看」而删异常值。删之前先确认它是录入错误，并在报告里写清处理规则。'
       }

@@ -1,0 +1,13 @@
+# 示例代码在本地运行时生成的文件（教程站点本身不需要）
+data/
+notes/
+diary.txt
+ledger.csv
+out.csv
+profile.json
+books.csv
+books.json
+*.db
+__pycache__/
+*.pyc
+.DS_Store

@@ -118,7 +118,7 @@ print(double(21))`,
     tasks: [
       {
         id: 'adv10-t1', title: '给类加 __str__ 与 __len__', mode: 'tests',
-        prompt: '<p>写类 <code>Team(name, members)</p><p><code>__str__</code> 返回 <code>战队 雷霆：3 人</code>；<code>__len__</code> 返回成员数量；<code>__repr__</code> 返回 <code>Team(\'雷霆\', 3)</code>。</p>',
+        prompt: '<p>写类 <code>Team(name, members)</code></p><p><code>__str__</code> 返回 <code>战队 雷霆：3 人</code>；<code>__len__</code> 返回成员数量；<code>__repr__</code> 返回 <code>Team(\'雷霆\', 3)</code>。</p>',
         starter: 'class Team:\n    def __init__(self, name, members):\n        pass\n\n    def __str__(self):\n        pass\n\n    def __repr__(self):\n        pass\n\n    def __len__(self):\n        pass\n',
         tests: String.raw`t = Team("雷霆", ["小明", "小红", "小刚"])
 assert str(t) == "战队 雷霆：3 人", f"__str__ 不对：{str(t)!r}"
@@ -143,7 +143,7 @@ print("检查点通过")`,
       },
       {
         id: 'adv10-t2', title: '让对象支持 + 与 ==', mode: 'tests',
-        prompt: '<p>写类 <code>Money(amount)</p><p>支持 <code>m1 + m2</code> 返回新的 Money（金额相加），支持 <code>==</code> 比较金额，<code>__repr__</code> 返回 <code>Money(30)</code>。</p>',
+        prompt: '<p>写类 <code>Money(amount)</code></p><p>支持 <code>m1 + m2</code> 返回新的 Money（金额相加），支持 <code>==</code> 比较金额，<code>__repr__</code> 返回 <code>Money(30)</code>。</p>',
         starter: 'class Money:\n    def __init__(self, amount):\n        pass\n\n    def __add__(self, other):\n        pass\n\n    def __eq__(self, other):\n        pass\n\n    def __repr__(self):\n        pass\n',
         tests: String.raw`a = Money(10); b = Money(20)
 assert (a + b).amount == 30, f"相加结果金额应为 30，当前是 {(a + b).amount}"
@@ -168,7 +168,7 @@ print("检查点通过")`,
       },
       {
         id: 'adv10-t3', title: '实现一个可遍历的容器', mode: 'tests',
-        prompt: '<p>写类 <code>NumberBox(nums)</p><p>支持 <code>len()</code>、<code>obj[i]</code> 下标、<code>in</code> 判断、for 遍历，并在遍历时只产出<strong>大于 0</strong>的数。</p>',
+        prompt: '<p>写类 <code>NumberBox(nums)</code></p><p>支持 <code>len()</code>、<code>obj[i]</code> 下标、<code>in</code> 判断、for 遍历，并在遍历时只产出<strong>大于 0</strong>的数。</p>',
         starter: 'class NumberBox:\n    def __init__(self, nums):\n        pass\n\n    def __len__(self):\n        pass\n\n    def __getitem__(self, i):\n        pass\n\n    def __contains__(self, v):\n        pass\n\n    def __iter__(self):\n        pass\n',
         tests: String.raw`box = NumberBox([3, -1, 5, 0, 8])
 assert len(box) == 5, f"len 应为 5，当前是 {len(box)}"
@@ -261,7 +261,7 @@ print(int(Priority.MID))`,
     tasks: [
       {
         id: 'adv11-t1', title: '定义订单状态枚举', mode: 'tests',
-        prompt: '<p>定义 <code>Status(Enum)</p><p>成员：<code>PENDING = "待付款"</code>、<code>PAID = "已付款"</code>、<code>DONE = "已完成"</code>。</p><p>写函数 <code>next_status(s)</p><p>PENDING→PAID、PAID→DONE、DONE→None。</p>',
+        prompt: '<p>定义 <code>Status(Enum)</code></p><p>成员：<code>PENDING = "待付款"</code>、<code>PAID = "已付款"</code>、<code>DONE = "已完成"</code>。</p><p>写函数 <code>next_status(s)</code></p><p>PENDING→PAID、PAID→DONE、DONE→None。</p>',
         starter: 'from enum import Enum\n\nclass Status(Enum):\n    pass\n\ndef next_status(s):\n    pass\n',
         tests: String.raw`from enum import Enum
 assert Status.PENDING.value == "待付款", "PENDING 的值不对"
@@ -287,7 +287,7 @@ def next_status(s):
       },
       {
         id: 'adv11-t2', title: '用枚举做权限判断', mode: 'tests',
-        prompt: '<p>定义 <code>Role(IntEnum)：GUEST = 1、USER = 2、ADMIN = 3</p><p>写函数 <code>can_manage(role)</p><p>只有 ADMIN 返回 True，其余返回 False。要求用比较运算实现（利用 IntEnum 可以比大小）。</p>',
+        prompt: '<p>定义 <code>Role(IntEnum)：GUEST = 1、USER = 2、ADMIN = 3</code></p><p>写函数 <code>can_manage(role)</code></p><p>只有 ADMIN 返回 True，其余返回 False。要求用比较运算实现（利用 IntEnum 可以比大小）。</p>',
         starter: 'from enum import IntEnum\n\nclass Role(IntEnum):\n    pass\n\ndef can_manage(role):\n    pass\n',
         tests: String.raw`from enum import IntEnum
 assert Role.ADMIN == 3 and Role.GUEST == 1, "IntEnum 成员值不对"
@@ -411,7 +411,7 @@ Cat = type("Cat", (), {"sound": "喵", "speak": speak})`
       },
       {
         id: 'adv12-t2', title: '用元类维护子类清单', mode: 'tests',
-        prompt: '<p>写元类 <code>TrackMeta</p><p>它在创建类时，把所有<strong>非 Base</strong> 的类名加入全局列表 <code>tracked</p><p>然后用它定义 <code>Base</code>，再定义 <code>A(Base)</code>、<code>B(Base)</code>，最终 <code>tracked == ["A", "B"]</code>。</p>',
+        prompt: '<p>写元类 <code>TrackMeta</code></p><p>它在创建类时，把所有<strong>非 Base</strong> 的类名加入全局列表 <code>tracked</code></p><p>然后用它定义 <code>Base</code>，再定义 <code>A(Base)</code>、<code>B(Base)</code>，最终 <code>tracked == ["A", "B"]</code>。</p>',
         starter: 'tracked = []\n\nclass TrackMeta(type):\n    def __new__(mcls, name, bases, ns):\n        # 创建类并登记\n        pass\n\nclass Base(metaclass=TrackMeta):\n    pass\n\n# 定义 A、B\n',
         tests: String.raw`assert tracked == ["A", "B"], f"tracked 应为 ['A', 'B']，当前是 {tracked}"
 assert isinstance(Base, TrackMeta), "Base 的元类应是 TrackMeta"
@@ -532,7 +532,7 @@ if __name__ == "__main__":
     tasks: [
       {
         id: 'adv13-t1', title: '判断该用线程还是进程', mode: 'tests',
-        prompt: '<p>写函数 <code>recommend(task_type)</p><p>传入 <code>"io"</code> 返回 <code>"线程"</code>，传入 <code>"cpu"</code> 返回 <code>"进程"</code>，其他返回 <code>"未知"</code>。</p>',
+        prompt: '<p>写函数 <code>recommend(task_type)</code></p><p>传入 <code>"io"</code> 返回 <code>"线程"</code>，传入 <code>"cpu"</code> 返回 <code>"进程"</code>，其他返回 <code>"未知"</code>。</p>',
         starter: 'def recommend(task_type):\n    pass\n\nprint(recommend("io"), recommend("cpu"))\n',
         tests: String.raw`assert recommend("io") == "线程", "I/O 密集应返回 线程"
 assert recommend("cpu") == "进程", "CPU 密集应返回 进程"
@@ -548,7 +548,7 @@ print("检查点通过")`,
       },
       {
         id: 'adv13-t2', title: '模拟加锁保护的计数', mode: 'tests',
-        prompt: '<p>不用真实线程，模拟「4 个任务各加 1000 次」的加锁流程：写函数 <code>safe_add(counter, amount)</p><p>返回加上 amount 后的新值（用字典 <code>{"value": n}</code> 模拟被保护的共享状态）。最后得到 4000。</p>',
+        prompt: '<p>不用真实线程，模拟「4 个任务各加 1000 次」的加锁流程：写函数 <code>safe_add(counter, amount)</code></p><p>返回加上 amount 后的新值（用字典 <code>{"value": n}</code> 模拟被保护的共享状态）。最后得到 4000。</p>',
         starter: 'def safe_add(state, amount):\n    # 模拟 with lock: state["value"] += amount\n    pass\n\nstate = {"value": 0}\nfor _ in range(4):\n    state = {"value": safe_add(state, 1000)}\nprint(state["value"])\n',
         tests: String.raw`state = {"value": 0}
 assert safe_add(state, 5) == 5, "safe_add 应返回加完后的值"
@@ -597,7 +597,7 @@ print(re.sub(r"\d", "*", text))
 
 print(re.match(r"订单", text) is not None)
 print(re.match(r"A123", text) is None)`,
-          out: "123 3 6\n['123', '138', '1234', '5678', '59', '90']\n订单号 A***，电话 ***-****-****，金额 **.** 元\nTrue\nTrue"
+          out: "123 5 8\n['123', '138', '1234', '5678', '59', '90']\n订单号 A***，电话 ***-****-****，金额 **.** 元\nTrue\nTrue"
         }],
       },
       {
@@ -645,7 +645,7 @@ print(re.fullmatch(r"-?\d+(\.\d+)?", "-59.90") is not None)
 print(re.findall(r"[\u4e00-\u9fa5]+", "Python 很好玩 abc 学习"))
 
 print(re.findall(r"a", "A-a-A", flags=re.I))`,
-          out: "True\nTrue\nTrue\nTrue\n['很好玩', '学习']\n['a', 'a']"
+          out: "True\nTrue\nTrue\nTrue\n['很好玩', '学习']\n['A', 'a', 'A']"
         }],
         warn: '用 <code>fullmatch</code> 做整串校验，<code>search</code> 只要包含就算匹配——校验手机号时用错了会把 "13812345678999" 判为合法。'
       }
@@ -653,7 +653,7 @@ print(re.findall(r"a", "A-a-A", flags=re.I))`,
     tasks: [
       {
         id: 'adv14-t1', title: '提取所有数字', mode: 'tests',
-        prompt: '<p>用 <code>re.findall</p><p>从 <code>text = "A123 和 B45，还有 6.5 元"</p><p>提取所有连续数字串，存到 <code>nums</code>（结果应为字符串列表）。</p>',
+        prompt: '<p>用 <code>re.findall</code></p><p>从 <code>text = "A123 和 B45，还有 6.5 元"</code></p><p>提取所有连续数字串，存到 <code>nums</code>（结果应为字符串列表）。</p>',
         starter: 'import re\ntext = "A123 和 B45，还有 6.5 元"\n\nnums = ?\nprint(nums)\n',
         tests: String.raw`assert nums == ["123", "45", "6", "5"], f"结果不对：{nums}"
 assert all(isinstance(x, str) for x in nums), "findall 返回的应是字符串"
@@ -666,7 +666,7 @@ print(nums)`
       },
       {
         id: 'adv14-t2', title: '用分组提取日期', mode: 'tests',
-        prompt: '<p>从 <code>"今天是 2026-12-06，截止 2027-01-31"</p><p>用 <code>re.findall</code> 提取所有「年-月-日」，存到 <code>dates</code>；再用 <code>re.search</code> 取第一个匹配的<strong>月份</strong>存到 <code>month</code>（字符串 "12"）。</p>',
+        prompt: '<p>从 <code>"今天是 2026-12-06，截止 2027-01-31"</code></p><p>用 <code>re.findall</code> 提取所有「年-月-日」，存到 <code>dates</code>；再用 <code>re.search</code> 取第一个匹配的<strong>月份</strong>存到 <code>month</code>（字符串 "12"）。</p>',
         starter: 'import re\ntext = "今天是 2026-12-06，截止 2027-01-31"\n\npattern = r"?"\ndates = ?\nmonth = ?\nprint(dates, month)\n',
         tests: String.raw`assert dates == ["2026-12-06", "2027-01-31"], f"dates 不对：{dates}"
 assert month == "12", f"month 应为 '12'，当前是 {month!r}"
@@ -683,7 +683,7 @@ print(dates, month)`
       },
       {
         id: 'adv14-t3', title: '脱敏手机号', mode: 'tests',
-        prompt: '<p>用 <code>re.sub</code> 把 <code>"联系电话 13812345678，备用 13900001111"</p><p>中所有 11 位手机号的<strong>中间四位</strong>替换成 <code>****</code>，结果存到 <code>masked</p><p>预期：<code>联系电话 138****5678，备用 139****1111</code>。</p>',
+        prompt: '<p>用 <code>re.sub</code> 把 <code>"联系电话 13812345678，备用 13900001111"</code></p><p>中所有 11 位手机号的<strong>中间四位</strong>替换成 <code>****</code>，结果存到 <code>masked</code></p><p>预期：<code>联系电话 138****5678，备用 139****1111</code>。</p>',
         starter: 'import re\ntext = "联系电话 13812345678，备用 13900001111"\n\nmasked = ?\nprint(masked)\n',
         tests: String.raw`assert masked == "联系电话 138****5678，备用 139****1111", f"脱敏结果不对：{masked}"
 print("检查点通过")`,
@@ -770,7 +770,7 @@ print([f() for f in funcs3])`,
     tasks: [
       {
         id: 'adv15-t1', title: '写一个累加器', mode: 'tests',
-        prompt: '<p>写函数 <code>make_accumulator(start=0)</p><p>返回一个内层函数：每次调用把传入的数累加，并返回当前总值。要求用 <code>nonlocal</code>。</p><p>验证：<code>acc = make_accumulator(10)</code>，<code>acc(5)</code> → 15，<code>acc(2)</code> → 17。</p>',
+        prompt: '<p>写函数 <code>make_accumulator(start=0)</code></p><p>返回一个内层函数：每次调用把传入的数累加，并返回当前总值。要求用 <code>nonlocal</code>。</p><p>验证：<code>acc = make_accumulator(10)</code>，<code>acc(5)</code> → 15，<code>acc(2)</code> → 17。</p>',
         starter: 'def make_accumulator(start=0):\n    total = start\n    def add(n):\n        # 累加并返回\n        pass\n    return add\n\nacc = make_accumulator(10)\nprint(acc(5), acc(2))\n',
         tests: String.raw`acc = make_accumulator(10)
 assert acc(5) == 15, f"第一次应为 15，当前是 {acc(5)}"
@@ -824,7 +824,7 @@ def timer(func):
         start = time.perf_counter()
         result = func(*args, **kwargs)
         cost = time.perf_counter() - start
-        print(f"{func.__name__} 耗时 {cost:.4f}s")
+        print(f"{func.__name__} 耗时 {cost:.4f} s")
         return result
     return wrapper
 
@@ -914,7 +914,7 @@ print(slow.cache_info())`,
     tasks: [
       {
         id: 'adv16-t1', title: '写一个日志装饰器', mode: 'tests',
-        prompt: '<p>写装饰器 <code>log_calls</p><p>每次调用被装饰函数时打印一行 <code>调用 add(2, 3)</p><p>，然后返回原始结果。</p><p>要求用 <code>functools.wraps</code> 保留原函数名。</p>',
+        prompt: '<p>写装饰器 <code>log_calls</code></p><p>每次调用被装饰函数时打印一行 <code>调用 add(2, 3)</code></p><p>，然后返回原始结果。</p><p>要求用 <code>functools.wraps</code> 保留原函数名。</p>',
         starter: 'import functools\n\ndef log_calls(func):\n    # 补全装饰器\n    pass\n\n@log_calls\ndef add(a, b):\n    return a + b\n\nprint(add(2, 3))\n',
         tests: String.raw`assert add(2, 3) == 5, "被装饰后功能不能变"
 assert add.__name__ == "add", "必须用 functools.wraps 保留函数名"
@@ -937,7 +937,7 @@ print(add(2, 3))`
       },
       {
         id: 'adv16-t2', title: '写一个带参数的装饰器', mode: 'tests',
-        prompt: '<p>写装饰器工厂 <code>repeat(n)</p><p>让被装饰的函数被调用 <code>n</code> 次，并返回<strong>最后一次</strong>的结果。</p><p>验证：对 <code>counter</code> 函数加 <code>@repeat(3)</code>，调用后全局计数为 3。</p>',
+        prompt: '<p>写装饰器工厂 <code>repeat(n)</code></p><p>让被装饰的函数被调用 <code>n</code> 次，并返回<strong>最后一次</strong>的结果。</p><p>验证：对 <code>counter</code> 函数加 <code>@repeat(3)</code>，调用后全局计数为 3。</p>',
         starter: 'import functools\n\nstate = {"calls": 0}\n\ndef repeat(n):\n    # 三层结构\n    pass\n\n@repeat(3)\ndef bump():\n    state["calls"] += 1\n    return state["calls"]\n\nprint(bump(), state["calls"])\n',
         tests: String.raw`state["calls"] = 0
 bump()
@@ -969,7 +969,7 @@ print(bump(), state["calls"])`
       },
       {
         id: 'adv16-t3', title: '用缓存改造递归', mode: 'tests',
-        prompt: '<p>下面 <code>fib(n)</p><p>没有缓存，n=30 会很慢。请加上 <code>@functools.lru_cache(maxsize=None)</code>，保持结果正确。</p><p>验证：<code>fib(30) == 832040</code>。</p>',
+        prompt: '<p>下面 <code>fib(n)</code></p><p>没有缓存，n=30 会很慢。请加上 <code>@functools.lru_cache(maxsize=None)</code>，保持结果正确。</p><p>验证：<code>fib(30) == 832040</code>。</p>',
         starter: 'import functools\n\ndef fib(n):\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)\n\nprint(fib(30))\n',
         tests: String.raw`assert fib(30) == 832040, f"fib(30) 应为 832040，当前是 {fib(30)}"
 assert hasattr(fib, "cache_info"), "需要使用 functools.lru_cache 装饰器"
@@ -1085,14 +1085,14 @@ print(tags)
 
 total = sum(n for n in nums if n > 3)    # 生成器表达式，不建中间列表
 print(total)`,
-          out: '[4, 16, 36]\n{1: \'小明\', 2: \'小红\'}\n{\'python\', \'爬虫\'}\n12'
+          out: "[4, 16, 36]\n{1: '小明', 2: '小红'}\n{'爬虫', 'python'}\n15"
         }]
       }
     ],
     tasks: [
       {
         id: 'adv17-t1', title: '写带类型注解的函数', mode: 'tests',
-        prompt: '<p>写函数 <code>average(scores: list[float]) -> float</p><p>返回平均值并保留两位小数；空列表返回 0.0。</p><p>判题会检查 <code>__annotations__</code> 里确实有注解。</p>',
+        prompt: '<p>写函数 <code>average(scores: list[float]) -> float</code></p><p>返回平均值并保留两位小数；空列表返回 0.0。</p><p>判题会检查 <code>__annotations__</code> 里确实有注解。</p>',
         starter: 'def average(scores: ) -> :\n    pass\n\nprint(average([80, 90, 100]))\n',
         tests: String.raw`assert average([80, 90, 100]) == 90.0, f"结果不对：{average([80, 90, 100])}"
 assert average([]) == 0.0, "空列表应返回 0.0"
@@ -1162,8 +1162,9 @@ print(Path(".").resolve())
 q = Path("a/b/c.txt")
 print(q.with_suffix(".json"))
 print(q.with_name("d.txt"))`,
-          out: 'data/reports/2026-12.csv\n2026-12.csv\n2026-12\n.csv\ndata/reports\n(\'data\', \'reports\', \'2026-12.csv\')\n/path/...\na/b/c.json\na/b/d.txt'
-        }]
+          out: "data/reports/2026-12.csv\n2026-12.csv\n2026-12\n.csv\ndata/reports\n('data', 'reports', '2026-12.csv')\n/home/pyodide\na/b/c.json\na/b/d.txt"
+        }],
+        tip: '示例里的 <code>/home/pyodide</code> 是浏览器运行时的工作目录；在本机跑会显示你自己项目的路径，其余拆解结果一致。'
       },
       {
         h: '读写文件与遍历目录',
@@ -1220,7 +1221,7 @@ print(sorted(p.name for p in base.iterdir()))`,
     tasks: [
       {
         id: 'adv18-t1', title: '用 Path 读写文本', mode: 'tests',
-        prompt: '<p>用 <code>pathlib.Path</code> 在 <code>notes</p><p>目录下创建 <code>hello.txt</code>（目录不存在就先创建），写入 <code>你好，pathlib</p><p>再读回存到 <code>content</code>，并打印文件名 <code>file_name</code> 与后缀 <code>suffix</code>。</p>',
+        prompt: '<p>用 <code>pathlib.Path</code> 在 <code>notes</code></p><p>目录下创建 <code>hello.txt</code>（目录不存在就先创建），写入 <code>你好，pathlib</code></p><p>再读回存到 <code>content</code>，并打印文件名 <code>file_name</code> 与后缀 <code>suffix</code>。</p>',
         starter: 'from pathlib import Path\n\npath = Path("notes") / "hello.txt"\n# 建目录、写入、读回\n\ncontent = ?\nfile_name = ?\nsuffix = ?\nprint(content)\n',
         tests: String.raw`assert content == "你好，pathlib", f"读回内容不对：{content!r}"
 assert file_name == "hello.txt", f"file_name 不对：{file_name}"
@@ -1241,7 +1242,7 @@ print(content)`
       },
       {
         id: 'adv18-t2', title: '列出目录下的 csv 文件', mode: 'tests',
-        prompt: '<p>在 <code>data</p><p>目录里创建三个文件：<code>a.csv</code>、<code>b.txt</code>、<code>c.csv</code>。然后用 <code>glob</code> 筛出所有 csv 文件名，排序后存到 <code>csv_files</code>（应为 <code>["a.csv", "c.csv"]</code>）。</p>',
+        prompt: '<p>在 <code>data</code></p><p>目录里创建三个文件：<code>a.csv</code>、<code>b.txt</code>、<code>c.csv</code>。然后用 <code>glob</code> 筛出所有 csv 文件名，排序后存到 <code>csv_files</code>（应为 <code>["a.csv", "c.csv"]</code>）。</p>',
         starter: 'from pathlib import Path\n\nbase = Path("data")\n# 创建文件\n\n# 筛选 csv\ncsv_files = ?\nprint(csv_files)\n',
         tests: String.raw`assert csv_files == ["a.csv", "c.csv"], f"结果不对：{csv_files}"
 print("检查点通过")`,
@@ -1258,7 +1259,7 @@ print(csv_files)`
       },
       {
         id: 'adv18-t3', title: '拆分路径信息', mode: 'tests',
-        prompt: '<p>给定 <code>p = Path("backup/2026/report.tar.gz")</p><p>分别取出：所在目录 <code>folder</code>（字符串）、文件名 <code>name</code>、<code>suffix</code>（".gz"）、<code>stem</code>（"report.tar"）。</p>',
+        prompt: '<p>给定 <code>p = Path("backup/2026/report.tar.gz")</code></p><p>分别取出：所在目录 <code>folder</code>（字符串）、文件名 <code>name</code>、<code>suffix</code>（".gz"）、<code>stem</code>（"report.tar"）。</p>',
         starter: 'from pathlib import Path\np = Path("backup/2026/report.tar.gz")\n\nfolder = ?\nname = ?\nsuffix = ?\nstem = ?\nprint(folder, name, suffix, stem)\n',
         tests: String.raw`assert folder == "backup/2026", f"folder 不对：{folder}"
 assert name == "report.tar.gz", f"name 不对：{name}"
@@ -1381,7 +1382,7 @@ except ConfigError as e:
     tasks: [
       {
         id: 'adv19-t1', title: '安全地转整数', mode: 'tests',
-        prompt: '<p>写函数 <code>safe_int(text, default=0)</p><p>能转成整数就返回整数，转换失败返回 <code>default</p><p>要求用 try/except 实现，不能只用 <code>isdigit()</code> 判断。</p>',
+        prompt: '<p>写函数 <code>safe_int(text, default=0)</code></p><p>能转成整数就返回整数，转换失败返回 <code>default</code></p><p>要求用 try/except 实现，不能只用 <code>isdigit()</code> 判断。</p>',
         starter: 'def safe_int(text, default=0):\n    pass\n\nprint(safe_int("42"), safe_int("abc"), safe_int("x", -1))\n',
         tests: String.raw`assert safe_int("42") == 42, "safe_int('42') 应为 42"
 assert safe_int("abc") == 0, "转换失败应返回默认 0"
@@ -1398,7 +1399,7 @@ print("检查点通过")`,
       },
       {
         id: 'adv19-t2', title: '实现带自定义异常的取款', mode: 'tests',
-        prompt: '<p>定义异常 <code>BalanceError(Exception)</p><p>写类 <code>Wallet(balance)</p><p>方法 <code>pay(amount)</p><p>金额 ≤ 0 时抛 <code>ValueError</code>；超过余额时抛 <code>BalanceError</code>；正常则扣款并返回余额。</p>',
+        prompt: '<p>定义异常 <code>BalanceError(Exception)</code></p><p>写类 <code>Wallet(balance)</code></p><p>方法 <code>pay(amount)</code></p><p>金额 ≤ 0 时抛 <code>ValueError</code>；超过余额时抛 <code>BalanceError</code>；正常则扣款并返回余额。</p>',
         starter: 'class BalanceError(Exception):\n    pass\n\nclass Wallet:\n    def __init__(self, balance):\n        self.balance = balance\n\n    def pay(self, amount):\n        pass\n',
         tests: String.raw`w = Wallet(100)
 assert w.pay(30) == 70, f"正常扣款后应为 70，当前是 {w.pay(30)}"
@@ -1432,7 +1433,7 @@ class Wallet:
       },
       {
         id: 'adv19-t3', title: '用 finally 清理资源', mode: 'tests',
-        prompt: '<p>写函数 <code>process(data)</p><p>它把 <code>"status": "done"</p><p>写进全局字典 <code>state</p><p>，如果 data 里有 <code>"fail": True</code> 就抛 <code>RuntimeError</code>。<strong>无论成功失败，都必须把 <code>state["cleaned"] = True</code></strong>（用 finally 实现）。</p>',
+        prompt: '<p>写函数 <code>process(data)</code></p><p>它把 <code>"status": "done"</code></p><p>写进全局字典 <code>state</code></p><p>，如果 data 里有 <code>"fail": True</code> 就抛 <code>RuntimeError</code>。<strong>无论成功失败，都必须把 <code>state["cleaned"] = True</code></strong>（用 finally 实现）。</p>',
         starter: 'state = {"status": "init", "cleaned": False}\n\ndef process(data):\n    # try / finally\n    pass\n',
         tests: String.raw`state.update({"status": "init", "cleaned": False})
 process({"ok": 1})
@@ -1538,7 +1539,7 @@ print(Order(12.5, 3))`,
     tasks: [
       {
         id: 'adv20-t1', title: '定义一个 dataclass', mode: 'tests',
-        prompt: '<p>用 <code>@dataclass</p><p>定义 <code>Student</p><p>字段：<code>name: str</code>、<code>score: int</code>、<code>tags: list[str]</code>（默认空列表，用 field default_factory）。</p><p>验证：两个同值实例相等；不同实例的 tags 互不影响。</p>',
+        prompt: '<p>用 <code>@dataclass</code></p><p>定义 <code>Student</code></p><p>字段：<code>name: str</code>、<code>score: int</code>、<code>tags: list[str]</code>（默认空列表，用 field default_factory）。</p><p>验证：两个同值实例相等；不同实例的 tags 互不影响。</p>',
         starter: 'from dataclasses import dataclass, field\n\n@dataclass\nclass Student:\n    pass\n',
         tests: String.raw`a = Student("小明", 92)
 b = Student("小明", 92)
@@ -1561,7 +1562,7 @@ class Student:
       },
       {
         id: 'adv20-t2', title: '用 post_init 计算总价', mode: 'tests',
-        prompt: '<p>定义 <code>@dataclass Order</p><p>字段 <code>price: float</code>、<code>count: int</code>，以及 <code>total: float = field(init=False)</p><p>用 <code>__post_init__</code> 计算 <code>total = round(price * count, 2)</code>，并在 count ≤ 0 时抛 <code>ValueError</code>。</p>',
+        prompt: '<p>定义 <code>@dataclass Order</code></p><p>字段 <code>price: float</code>、<code>count: int</code>，以及 <code>total: float = field(init=False)</code></p><p>用 <code>__post_init__</code> 计算 <code>total = round(price * count, 2)</code>，并在 count ≤ 0 时抛 <code>ValueError</code>。</p>',
         starter: 'from dataclasses import dataclass, field\n\n@dataclass\nclass Order:\n    price: float\n    count: int\n    total: float = field(init=False)\n\n    def __post_init__(self):\n        pass\n',
         tests: String.raw`o = Order(12.5, 3)
 assert o.total == 37.5, f"total 应为 37.5，当前是 {o.total}"
@@ -1614,7 +1615,7 @@ class Order:
     def __exit__(self, exc_type, exc, tb):
         import time
         cost = time.perf_counter() - self.start
-        print(f"{self.label} 耗时 {cost:.4f}s")
+        print(f"{self.label} 耗时 {cost:.4f} s")
         return False
 
 with Timer("计算") as t:
@@ -1626,7 +1627,7 @@ try:
         raise ValueError("boom")
 except ValueError as e:
     print("异常没有被吞：", e)`,
-          out: '计算 耗时 0.0xxx s\nxxx\n异常测试 耗时 0.0000s\n异常没有被吞： boom'
+          out: "计算 耗时 0.0xxx s\n19999900000\n异常测试 耗时 0.0000 s\n异常没有被吞： boom"
         }],
       },
       {
@@ -1671,7 +1672,7 @@ with ignored_errors(ValueError):
     tasks: [
       {
         id: 'adv21-t1', title: '实现一个资源管理器类', mode: 'tests',
-        prompt: '<p>写类 <code>Resource</p><p><code>__init__(name)</code> 保存名字并设 <code>opened = False</code>；<code>__enter__</code> 把 opened 设为 True 并返回 self；<code>__exit__</code> 把 opened 设为 False，返回 False。</p>',
+        prompt: '<p>写类 <code>Resource</code></p><p><code>__init__(name)</code> 保存名字并设 <code>opened = False</code>；<code>__enter__</code> 把 opened 设为 True 并返回 self；<code>__exit__</code> 把 opened 设为 False，返回 False。</p>',
         starter: 'class Resource:\n    def __init__(self, name):\n        pass\n\n    def __enter__(self):\n        pass\n\n    def __exit__(self, exc_type, exc, tb):\n        pass\n',
         tests: String.raw`r = Resource("db")
 assert r.opened is False, "初始应为关闭"
@@ -1703,7 +1704,7 @@ print("检查点通过")`,
       },
       {
         id: 'adv21-t2', title: '用 contextmanager 记录耗时', mode: 'tests',
-        prompt: '<p>用 <code>@contextmanager</p><p>写 <code>record(log)</p><p>进入时把 log 里追加 <code>"start"</code>，退出时追加 <code>"end"</code>（异常也要追加）。</p>',
+        prompt: '<p>用 <code>@contextmanager</code></p><p>写 <code>record(log)</code></p><p>进入时把 log 里追加 <code>"start"</code>，退出时追加 <code>"end"</code>（异常也要追加）。</p>',
         starter: 'from contextlib import contextmanager\n\nlog = []\n\n@contextmanager\ndef record(log):\n    # yield 前后各做一件事\n    pass\n',
         tests: String.raw`log.clear()
 with record(log):
@@ -1757,7 +1758,7 @@ async def fetch(name, delay):
 
 result = await fetch("任务A", 0.2)
 print(result)`,
-          out: '开始 任务A\n完成 任务A\nTASK_A'
+          out: "开始 任务A\n完成 任务A\n任务A"
         }],
         tip: '本地脚本用 <code>asyncio.run(main())</code> 启动；本课在浏览器里运行，直接写 <code>await main()</code> 即可。'
       },
@@ -1828,7 +1829,7 @@ except TimeoutError:
     tasks: [
       {
         id: 'adv22-t1', title: '写第一个协程', mode: 'tests',
-        prompt: '<p>写协程 <code>delayed_double(n, delay)</p><p>先 <code>await asyncio.sleep(delay)</code>，再返回 n 的两倍。</p><p>然后 <code>result = await delayed_double(21, 0.01)</code>，应为 42。</p>',
+        prompt: '<p>写协程 <code>delayed_double(n, delay)</code></p><p>先 <code>await asyncio.sleep(delay)</code>，再返回 n 的两倍。</p><p>然后 <code>result = await delayed_double(21, 0.01)</code>，应为 42。</p>',
         starter: 'import asyncio\n\nasync def delayed_double(n, delay):\n    pass\n\nresult = ?\nprint(result)\n',
         tests: String.raw`import asyncio, inspect
 assert inspect.iscoroutinefunction(delayed_double), "delayed_double 必须是 async def"
@@ -1847,7 +1848,7 @@ print(result)`
       },
       {
         id: 'adv22-t2', title: '用 gather 并发执行', mode: 'tests',
-        prompt: '<p>写协程 <code>job(name, delay)</p><p>等待 delay 后返回 <code>name</code>。</p><p>写协程 <code>run_all(names)</p><p>用 <code>asyncio.gather</code> 把它们<strong>并发</strong>跑完，返回结果列表；再用 <code>elapsed</code> 记录总耗时（三个 0.2 秒的任务应小于 0.5 秒）。</p>',
+        prompt: '<p>写协程 <code>job(name, delay)</code></p><p>等待 delay 后返回 <code>name</code>。</p><p>写协程 <code>run_all(names)</code></p><p>用 <code>asyncio.gather</code> 把它们<strong>并发</strong>跑完，返回结果列表；再用 <code>elapsed</code> 记录总耗时（三个 0.2 秒的任务应小于 0.5 秒）。</p>',
         starter: 'import asyncio, time\n\nasync def job(name, delay):\n    pass\n\nasync def run_all(names):\n    pass\n\nresults, elapsed = await run_all(["A", "B", "C"])\nprint(results, elapsed)\n',
         tests: String.raw`import asyncio, time
 results, elapsed = await run_all(["A", "B", "C"])
@@ -1868,7 +1869,7 @@ async def run_all(names):
       },
       {
         id: 'adv22-t3', title: '给并发加信号量限流', mode: 'tests',
-        prompt: '<p>写协程 <code>bounded(tasks, limit)</p><p>用 <code>asyncio.Semaphore(limit)</code> 限制同时执行的任务数量，并把<strong>观测到的最大并发数</strong>存到 <code>peak</code>。</p><p>用 6 个任务、limit=2 验证：<code>peak &lt;= 2</code>，结果顺序为 0~5。</p>',
+        prompt: '<p>写协程 <code>bounded(tasks, limit)</code></p><p>用 <code>asyncio.Semaphore(limit)</code> 限制同时执行的任务数量，并把<strong>观测到的最大并发数</strong>存到 <code>peak</code>。</p><p>用 6 个任务、limit=2 验证：<code>peak &lt;= 2</code>，结果顺序为 0~5。</p>',
         starter: 'import asyncio\n\ncurrent = 0\npeak = 0\n\nasync def bounded(tasks, limit):\n    pass\n\nresults = await bounded(range(6), 2)\nprint(results, peak)\n',
         tests: String.raw`import asyncio
 current = 0

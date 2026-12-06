@@ -314,7 +314,7 @@ print(result)`
       },
       {
         id: 'basic02-t3', title: '去掉空格并统计长度', mode: 'tests',
-        prompt: '<p>给定 <code>text = "   Python 很有趣   "</p><p>1. 用 <code>strip()</code> 去掉首尾空格，结果存到 <code>clean</code>；<br>2. 统计 <code>clean</code> 的长度，存到 <code>length</code>；<br>3. 用 print 输出长度。</p>',
+        prompt: '<p>给定 <code>text = "   Python 很有趣   "</code></p><p>1. 用 <code>strip()</code> 去掉首尾空格，结果存到 <code>clean</code>；<br>2. 统计 <code>clean</code> 的长度，存到 <code>length</code>；<br>3. 用 print 输出长度。</p>',
         starter: 'text = "   Python 很有趣   "\n\nclean = ?\nlength = ?\nprint(length)\n',
         tests: String.raw`assert clean == "Python 很有趣", f"clean 应该是去掉首尾空格后的文本，当前是 {clean!r}"
 assert length == 10, f"length 应为 10，当前是 {length}"
@@ -348,7 +348,7 @@ print(scores[:2])       # [92, 78]
 print(scores[::2])      # 每隔一个取
 print(scores[::-1])     # 倒序
 print(len(scores), max(scores), min(scores), sum(scores))`,
-          out: '92 90\n[78, 85]\n[92, 78]\n[92, 85, 90]\n[90, 66, 85, 78, 92]\n5 92 66 415'
+          out: "92 90\n[78, 85]\n[92, 78]\n[92, 85, 90]\n[90, 66, 85, 78, 92]\n5 92 66 411"
         }],
         tip: '切片永远返回新列表，不会改动原列表。这也是「复制一个列表」最常用的写法：<code>new = old[:]</code>。'
       },
@@ -373,7 +373,7 @@ print(cart, "| 弹出：", last)
 cart[0] = "全麦面包"        # 按下标修改
 print(cart)
 print("苹果" in cart, "西瓜" in cart)`,
-          out: "['面包', '苹果', '香蕉', '牛奶', '鸡蛋', '茶叶']\n['面包', '苹果', '牛奶', '鸡蛋'] | 弹出： 茶叶\n['全麦面包', '苹果', '牛奶', '鸡蛋']\nFalse False"
+          out: "['面包', '苹果', '香蕉', '牛奶', '鸡蛋', '茶叶']\n['面包', '苹果', '牛奶', '鸡蛋'] | 弹出： 茶叶\n['全麦面包', '苹果', '牛奶', '鸡蛋']\nTrue False"
         }],
         warn: '<code>remove</code> 按值删、<code>pop</code> 按下标删，两者搞混是高频 bug：<code>cart.remove(0)</code> 会去找值为 0 的元素并报错。'
       },
@@ -570,7 +570,7 @@ print("小明" in unique)   # 判断比 list 快得多`,
     tasks: [
       {
         id: 'basic04-t1', title: '安全读取与更新字典', mode: 'tests',
-        prompt: '<p>给定 <code>book = {"title": "Python 入门", "price": 59}</p><p>1. 用 <code>get</code> 读取 <code>stock</code> 字段，不存在时默认 0，存到 <code>stock</code>；<br>2. 把 <code>stock</code> 加 10 后写回字典的 <code>"stock"</code> 键；<br>3. 打印字典。</p>',
+        prompt: '<p>给定 <code>book = {"title": "Python 入门", "price": 59}</code></p><p>1. 用 <code>get</code> 读取 <code>stock</code> 字段，不存在时默认 0，存到 <code>stock</code>；<br>2. 把 <code>stock</code> 加 10 后写回字典的 <code>"stock"</code> 键；<br>3. 打印字典。</p>',
         starter: 'book = {"title": "Python 入门", "price": 59}\n\nstock = ?\n# 写回字典\n\nprint(book)\n',
         tests: String.raw`assert stock == 0, f"stock 初始应为 0，当前是 {stock}"
 assert book.get("stock") == 10, f"字典里的 stock 应为 10，当前是 {book.get('stock')}"
@@ -600,7 +600,7 @@ print(top_word)`
       },
       {
         id: 'basic04-t3', title: '共同标签', mode: 'tests',
-        prompt: '<p>两个同学的技能标签：<code>a = {"python", "excel", "爬虫"}</code>、<code>b = {"python", "设计", "爬虫"}</p><p>求两人都会的标签存到 <code>common</code>，只有 a 会的存到 <code>only_a</code>。结果必须是集合。</p>',
+        prompt: '<p>两个同学的技能标签：<code>a = {"python", "excel", "爬虫"}</code>、<code>b = {"python", "设计", "爬虫"}</code></p><p>求两人都会的标签存到 <code>common</code>，只有 a 会的存到 <code>only_a</code>。结果必须是集合。</p>',
         starter: 'a = {"python", "excel", "爬虫"}\nb = {"python", "设计", "爬虫"}\n\ncommon = ?\nonly_a = ?\nprint(common)\nprint(only_a)\n',
         tests: String.raw`assert common == {"python", "爬虫"}, f"common 应为 {{'python', '爬虫'}}，当前是 {common}"
 assert only_a == {"excel"}, f"only_a 应为 {{'excel'}}，当前是 {only_a}"
@@ -759,7 +759,7 @@ print(describe("dance"))`,
     tasks: [
       {
         id: 'basic05-t1', title: '成绩等级判断', mode: 'tests',
-        prompt: '<p>写一个函数 <code>grade(score)</code>，按下表返回等级字符串：</p><ul><li>90 分及以上 → <code>"优秀"</li><li>75~89 → <code>"良好"</li><li>60~74 → <code>"及格"</li><li>60 以下 → <code>"不及格"</code></li></ul><p>要求覆盖边界值：90、89、75、74、60、59。</p>',
+        prompt: '<p>写一个函数 <code>grade(score)</code>，按下表返回等级字符串：</p><ul><li>90 分及以上 → <code>"优秀"</code></li><li>75~89 → <code>"良好"</code></li><li>60~74 → <code>"及格"</code></li><li>60 以下 → <code>"不及格"</code></li></ul><p>要求覆盖边界值：90、89、75、74、60、59。</p>',
         starter: 'def grade(score):\n    # 用 if / elif / else 判断\n    pass\n\nprint(grade(90), grade(89), grade(59))\n',
         tests: String.raw`for s, want in [(90, "优秀"), (89, "良好"), (75, "良好"), (74, "及格"), (60, "及格"), (59, "不及格")]:
     got = grade(s)
@@ -1324,7 +1324,7 @@ print(Counter(["a", "b", "a"]).most_common(1))
 now = datetime.datetime(2026, 12, 6, 9, 30)
 print(now.strftime("%Y年%m月%d日 %H:%M"))
 print((now + datetime.timedelta(days=10)).date())`,
-          out: '4.0 3.141592653589793\n3 4\n石头\n3\n[9, 2, 5]\n80.25 81.5\n10.726139220455357\n[(\'a\', 2)]\n2026年12月06日 09:30\n2026-12-16'
+          out: "4.0 3.141592653589793\n3 4\n布\n1\n[1, 5, 2]\n80.25 81.5\n11.086778913041726\n[('a', 2)]\n2026年12月06日 09:30\n2026-12-16"
         }],
       },
       {
@@ -1373,7 +1373,7 @@ pip freeze > requirements.txt`,
     tasks: [
       {
         id: 'basic09-t1', title: '用 random 生成抽奖结果', mode: 'tests',
-        prompt: '<p>导入 <code>random</p><p>用 <code>random.seed(2026)</code> 固定随机种子，然后：</p><ul><li>从列表 <code>["一等奖", "二等奖", "三等奖"]</code> 中抽出 <code>prize</code>；</li><li>生成 1~100 的随机整数存到 <code>number</code>。</li></ul><p>（固定种子后结果可复现，判题会检查具体值。）</p>',
+        prompt: '<p>导入 <code>random</code></p><p>用 <code>random.seed(2026)</code> 固定随机种子，然后：</p><ul><li>从列表 <code>["一等奖", "二等奖", "三等奖"]</code> 中抽出 <code>prize</code>；</li><li>生成 1~100 的随机整数存到 <code>number</code>。</li></ul><p>（固定种子后结果可复现，判题会检查具体值。）</p>',
         starter: 'import random\nrandom.seed(2026)\n\nprize = ?\nnumber = ?\nprint(prize, number)\n',
         tests: String.raw`print(prize, number)
 assert prize in ["一等奖", "二等奖", "三等奖"], f"prize 取值不对：{prize}"
@@ -1388,7 +1388,7 @@ print(prize, number)`
       },
       {
         id: 'basic09-t2', title: '用 statistics 算统计量', mode: 'tests',
-        prompt: '<p>给定 <code>scores = [88, 92, 79, 95, 88]</code>，导入 <code>statistics</p><p>求平均值 <code>mean</code>（保留两位小数）、中位数 <code>median</code>、众数 <code>mode</code>。</p>',
+        prompt: '<p>给定 <code>scores = [88, 92, 79, 95, 88]</code>，导入 <code>statistics</code></p><p>求平均值 <code>mean</code>（保留两位小数）、中位数 <code>median</code>、众数 <code>mode</code>。</p>',
         starter: 'import statistics\nscores = [88, 92, 79, 95, 88]\n\nmean = ?\nmedian = ?\nmode = ?\nprint(mean, median, mode)\n',
         tests: String.raw`assert mean == 88.4, f"mean 应为 88.4，当前是 {mean}"
 assert median == 88, f"median 应为 88，当前是 {median}"
@@ -1484,7 +1484,7 @@ for cat, amount in sorted(by_cat.items(), key=lambda kv: -kv[1]):
       },
       {
         id: 'practice1-t3', title: '找出最贵的一笔并生成报告', mode: 'tests',
-        prompt: '<p>用同一个 <code>records</p><p>1. 找到金额最大的一条记录，把它的 <code>item</code> 存到 <code>top_item</code>；<br>2. 生成一行报告字符串 <code>report</code>，格式：<code>共 6 笔，合计 146 元，最贵是 电影 45 元</code>。</p>',
+        prompt: '<p>用同一个 <code>records</code></p><p>1. 找到金额最大的一条记录，把它的 <code>item</code> 存到 <code>top_item</code>；<br>2. 生成一行报告字符串 <code>report</code>，格式：<code>共 6 笔，合计 146 元，最贵是 电影 45 元</code>。</p>',
         starter: 'records = [\n    {"item": "早餐", "category": "吃饭", "amount": 12},\n    {"item": "午餐", "category": "吃饭", "amount": 28},\n    {"item": "地铁", "category": "交通", "amount": 6},\n    {"item": "笔记本", "category": "学习", "amount": 35},\n    {"item": "水果", "category": "吃饭", "amount": 20},\n    {"item": "电影", "category": "娱乐", "amount": 45},\n]\ntotal = sum(r["amount"] for r in records)\n\ntop_item = ?\nreport = ?\nprint(report)\n',
         tests: String.raw`assert top_item == "电影", f"top_item 应为 电影，当前是 {top_item}"
 assert report == "共 6 笔，合计 146 元，最贵是 电影 45 元", f"报告格式不对：{report!r}"
@@ -1687,7 +1687,7 @@ print(line_count)`
       },
       {
         id: 'practice3-t2', title: 'json 存盘再读回', mode: 'tests',
-        prompt: '<p>把字典 <code>profile = {"name": "小明", "age": 13, "tags": ["python", "爬虫"]}</p><p>用 <code>json.dump</code> 存到 <code>profile.json</code>（<code>ensure_ascii=False</code>），再用 <code>json.load</code> 读回存到 <code>loaded</p><p>打印 <code>loaded["name"]</code> 与 <code>loaded["tags"]</p>',
+        prompt: '<p>把字典 <code>profile = {"name": "小明", "age": 13, "tags": ["python", "爬虫"]}</code></p><p>用 <code>json.dump</code> 存到 <code>profile.json</code>（<code>ensure_ascii=False</code>），再用 <code>json.load</code> 读回存到 <code>loaded</code></p><p>打印 <code>loaded["name"]</code> 与 <code>loaded["tags"]</code></p>',
         starter: 'import json\nprofile = {"name": "小明", "age": 13, "tags": ["python", "爬虫"]}\n\n# 写文件\n\n# 读回来\nloaded = ?\nprint(loaded["name"], loaded["tags"])\n',
         tests: String.raw`assert loaded == {"name": "小明", "age": 13, "tags": ["python", "爬虫"]}, f"读回内容不对：{loaded}"
 print("检查点通过")`,

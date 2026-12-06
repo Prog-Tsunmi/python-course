@@ -63,7 +63,7 @@ Crawl-delay: 2
     tasks: [
       {
         id: 'crawler1-t1', title: '用代码读懂 robots 规则', mode: 'tests',
-        prompt: '<p>给定规则字典 <code>rules = {"*": ["/admin/", "/user/"], "books": ["/books/"]}</p><p>写函数 <code>allowed(path, agent="*")</p><p>：path 以该 agent 的任一 Disallow 前缀开头则返回 False，否则 True。</p>',
+        prompt: '<p>给定规则字典 <code>rules = {"*": ["/admin/", "/user/"], "books": ["/books/"]}</code></p><p>写函数 <code>allowed(path, agent="*")</code></p><p>：path 以该 agent 的任一 Disallow 前缀开头则返回 False，否则 True。</p>',
         starter: 'rules = {"*": ["/admin/", "/user/"], "books": ["/books/"]}\n\ndef allowed(path, agent="*"):\n    pass\n\nprint(allowed("/books/1"), allowed("/admin/1"))\n',
         tests: String.raw`assert allowed("/books/1") is True, "books 路径应允许"
 assert allowed("/admin/1") is False, "admin 路径应禁止"
@@ -79,7 +79,7 @@ def allowed(path, agent="*"):
       },
       {
         id: 'crawler1-t2', title: '估算抓取耗时', mode: 'tests',
-        prompt: '<p>写函数 <code>estimate(pages, delay, concurrency=1)</p><p>返回预计总耗时（秒，保留一位小数）。公式：<code>pages / concurrency * delay</code>。</p><p>验证：1000 页、间隔 1.5 秒、并发 1 → 1500.0；并发 3 → 500.0。</p>',
+        prompt: '<p>写函数 <code>estimate(pages, delay, concurrency=1)</code></p><p>返回预计总耗时（秒，保留一位小数）。公式：<code>pages / concurrency * delay</code>。</p><p>验证：1000 页、间隔 1.5 秒、并发 1 → 1500.0；并发 3 → 500.0。</p>',
         starter: 'def estimate(pages, delay, concurrency=1):\n    pass\n\nprint(estimate(1000, 1.5), estimate(1000, 1.5, 3))\n',
         tests: String.raw`assert estimate(1000, 1.5) == 1500.0, f"结果不对：{estimate(1000, 1.5)}"
 assert estimate(1000, 1.5, 3) == 500.0, f"并发 3 时应为 500.0，当前是 {estimate(1000, 1.5, 3)}"
@@ -116,7 +116,7 @@ params = {"page": 3, "q": "Python 入门", "sort": "sales"}
 print("https://example.com/search?" + urlencode(params))
 print(urljoin("https://example.com/books/", "detail/12"))
 print(urljoin("https://example.com/books/", "/user/login"))`,
-          out: "https https example.com /books/list\n{'page': ['2'], 'sort': ['price']}\nhttps://example.com/search?page=3&q=Python+%E5%85%A5%E9%97%A8&sort=sales\nhttps://example.com/books/detail/12\nhttps://example.com/user/login"
+          out: "https example.com /books/list\n{'page': ['2'], 'sort': ['price']}\nhttps://example.com/search?page=3&q=Python+%E5%85%A5%E9%97%A8&sort=sales\nhttps://example.com/books/detail/12\nhttps://example.com/user/login"
         }],
         tip: '<code>urljoin(base, href)</code> 是处理相对链接的标准方法：它能正确区分「相对当前目录」和「相对站点根」。'
       },
@@ -157,7 +157,7 @@ print(resp.text[:80])            # 原始文本（前 80 字）`,
     tasks: [
       {
         id: 'crawler2-t1', title: '解析 URL 的查询参数', mode: 'tests',
-        prompt: '<p>给定 <code>url = "https://shop.example.com/list?page=3&cat=book&sort=price"</p><p>用 <code>urllib.parse</code> 取出：域名 <code>host</code>、路径 <code>path</code>、页码 <code>page</code>（整数 3）、分类 <code>cat</code>（"book"）。</p>',
+        prompt: '<p>给定 <code>url = "https://shop.example.com/list?page=3&cat=book&sort=price"</code></p><p>用 <code>urllib.parse</code> 取出：域名 <code>host</code>、路径 <code>path</code>、页码 <code>page</code>（整数 3）、分类 <code>cat</code>（"book"）。</p>',
         starter: 'from urllib.parse import urlsplit, parse_qs\nurl = "https://shop.example.com/list?page=3&cat=book&sort=price"\n\nhost = ?\npath = ?\npage = ?\ncat = ?\nprint(host, path, page, cat)\n',
         tests: String.raw`assert host == "shop.example.com", f"host 不对：{host}"
 assert path == "/list", f"path 不对：{path}"
@@ -178,7 +178,7 @@ print(host, path, page, cat)`
       },
       {
         id: 'crawler2-t2', title: '给状态码分类', mode: 'tests',
-        prompt: '<p>写函数 <code>classify(status)</p><p>：2xx 返回 <code>"ok"</code>、3xx 返回 <code>"redirect"</code>、4xx 返回 <code>"client_error"</code>、5xx 返回 <code>"server_error"</code>，其他返回 <code>"unknown"</code>。</p>',
+        prompt: '<p>写函数 <code>classify(status)</code></p><p>：2xx 返回 <code>"ok"</code>、3xx 返回 <code>"redirect"</code>、4xx 返回 <code>"client_error"</code>、5xx 返回 <code>"server_error"</code>，其他返回 <code>"unknown"</code>。</p>',
         starter: 'def classify(status):\n    pass\n\nfor s in [200, 302, 404, 500, 100]:\n    print(s, classify(s))\n',
         tests: String.raw`assert classify(200) == "ok" and classify(204) == "ok", "2xx 分类不对"
 assert classify(301) == "redirect", "3xx 分类不对"
@@ -201,7 +201,7 @@ print("检查点通过")`,
       },
       {
         id: 'crawler2-t3', title: '拼接分页参数', mode: 'tests',
-        prompt: '<p>写函数 <code>page_url(base, page)</p><p>：把 <code>page</code> 参数拼到 base 后面，返回完整 URL。要求用 <code>urlencode</code> 处理（中文和空格要正确编码）。</p><p>验证：<code>page_url("https://example.com/search?q=Python 入门", 2)</p><p>应包含 <code>page=2</code> 且不出现原始空格。</p>',
+        prompt: '<p>写函数 <code>page_url(base, page)</code></p><p>：把 <code>page</code> 参数拼到 base 后面，返回完整 URL。要求用 <code>urlencode</code> 处理（中文和空格要正确编码）。</p><p>验证：<code>page_url("https://example.com/search?q=Python 入门", 2)</code></p><p>应包含 <code>page=2</code> 且不出现原始空格。</p>',
         starter: 'from urllib.parse import urlencode, urlsplit, parse_qs, urlunsplit\n\ndef page_url(base, page):\n    pass\n\nprint(page_url("https://example.com/search?q=Python 入门", 2))\n',
         tests: String.raw`u = page_url("https://example.com/search?q=Python 入门", 2)
 assert "page=2" in u, f"缺少 page=2：{u}"
@@ -251,7 +251,7 @@ def page_url(base, page):
 """
 print(len(html))
 print(html.count("class=\"book\""))`,
-          out: 'xxx\n2'
+          out: "347\n2"
         }],
         tip: '在浏览器里右键「检查」，用元素面板的搜索框按 class 找；改一改选择器看高亮范围，比读代码快得多。'
       },
@@ -347,7 +347,7 @@ links = p.links`
       },
       {
         id: 'crawler3-t2', title: '用 CSS 选择器思维定位字段', mode: 'tests',
-        prompt: '<p>给定 HTML 字符串，写函数 <code>find_prices(html)</p><p>：提取所有 class 为 <code>"price"</code> 的 <code>&lt;span&gt;</code> 里的数字，转成 <code>float</p><p>返回列表。用 <code>html.parser</code> 实现。</p><p>验证：<code>["59.00", "45.00", "120.00"]</p><p>→ <code>[59.0, 45.0, 120.0]</code>。</p>',
+        prompt: '<p>给定 HTML 字符串，写函数 <code>find_prices(html)</code></p><p>：提取所有 class 为 <code>"price"</code> 的 <code>&lt;span&gt;</code> 里的数字，转成 <code>float</code></p><p>返回列表。用 <code>html.parser</code> 实现。</p><p>验证：<code>["59.00", "45.00", "120.00"]</code></p><p>→ <code>[59.0, 45.0, 120.0]</code>。</p>',
         starter: 'from html.parser import HTMLParser\n\nhtml = """\n<span class="price">59.00</span>\n<span class="price">45.00</span>\n<span class="price">120.00</span>\n<span class="tag">促销</span>\n"""\n\n# 写解析器并调用\nprices = ?\nprint(prices)\n',
         tests: String.raw`prices = find_prices(html)
 assert prices == [59.0, 45.0, 120.0], f"提取结果不对：{prices}"
@@ -487,7 +487,7 @@ print(h3.find_next_sibling("div").select_one(".year").text)`,
     tasks: [
       {
         id: 'crawler4-t1', title: '用 select 提取书名与价格', mode: 'tests', packages: ['beautifulsoup4'],
-        prompt: '<p>用 BeautifulSoup 从给定 HTML 中提取每本书的 <code>title</code> 与 <code>price</p><p>存成字典列表 <code>books</p><p>，价格转成 float。</p><p>验证：<code>[{"title": "Python 入门", "price": 59.0}, {"title": "爬虫实战", "price": 45.0}]</p>',
+        prompt: '<p>用 BeautifulSoup 从给定 HTML 中提取每本书的 <code>title</code> 与 <code>price</code></p><p>存成字典列表 <code>books</code></p><p>，价格转成 float。</p><p>验证：<code>[{"title": "Python 入门", "price": 59.0}, {"title": "爬虫实战", "price": 45.0}]</code></p>',
         starter: 'from bs4 import BeautifulSoup\n\nhtml = """\n<ul class="book-list">\n  <li class="book"><a class="title">Python 入门</a><span class="price">59.00</span></li>\n  <li class="book"><a class="title">爬虫实战</a><span class="price">45.00</span></li>\n</ul>\n"""\nsoup = BeautifulSoup(html, "html.parser")\n\nbooks = ?\nprint(books)\n',
         tests: String.raw`assert books == [{"title": "Python 入门", "price": 59.0}, {"title": "爬虫实战", "price": 45.0}], f"提取结果不对：{books}"
 assert isinstance(books[0]["price"], float), "price 必须是 float"
@@ -513,7 +513,7 @@ print(books)`
       },
       {
         id: 'crawler4-t2', title: '清洗带符号的价格', mode: 'tests', packages: ['beautifulsoup4'],
-        prompt: '<p>HTML 里有三个 <code>p.price</p><p>：<code>¥1,299.00</code>、<code>59.90 元</code>、<code>暂无报价</code>。</p><p>提取并清洗成 <code>[1299.0, 59.9, None]</p><p>（无法解析的记为 None）。</p>',
+        prompt: '<p>HTML 里有三个 <code>p.price</code></p><p>：<code>¥1,299.00</code>、<code>59.90 元</code>、<code>暂无报价</code>。</p><p>提取并清洗成 <code>[1299.0, 59.9, None]</code></p><p>（无法解析的记为 None）。</p>',
         starter: 'from bs4 import BeautifulSoup\nimport re\n\nhtml = """\n<p class="price">¥1,299.00</p>\n<p class="price">59.90 元</p>\n<p class="price">暂无报价</p>\n"""\nsoup = BeautifulSoup(html, "html.parser")\n\nprices = ?\nprint(prices)\n',
         tests: String.raw`assert prices == [1299.0, 59.9, None], f"清洗结果不对：{prices}"
 print("检查点通过")`,
@@ -588,7 +588,7 @@ for li in soup.select("li.item"):
 
 for r in rows:
     print(r)`,
-          out: "{'id': '101', 'title': 'Python 入门', 'url': 'https://shop.example.com/books/101', ...}\n..."
+          out: "{'id': '101', 'title': 'Python 入门', 'url': 'https://shop.example.com/book/101', 'price': 59.0, 'rating': 4.8, 'in_stock': True}\n{'id': '102', 'title': '爬虫实战', 'url': 'https://shop.example.com/books/detail/102', 'price': 45.0, 'rating': 4.6, 'in_stock': False}"
         }],
         tip: '<code>urljoin</code> 会自动区分 <code>/book/101</code>（站点根）和 <code>detail/102</code>（相对目录），比自己拼字符串安全。'
       },
@@ -621,7 +621,7 @@ print(pick(li, ".rating"))`,
     tasks: [
       {
         id: 'crawler5-t1', title: '列表页转结构化数据', mode: 'tests', packages: ['beautifulsoup4'],
-        prompt: '<p>从给定 HTML 提取两本书，生成列表 <code>rows</p><p>，每项包含 <code>id</code>（字符串）、<code>title</code>、<code>price</code>（float）、<code>in_stock</code>（bool）。</p><p>验证第一项：<code>{"id": "101", "title": "Python 入门", "price": 59.0, "in_stock": True}</code>。</p>',
+        prompt: '<p>从给定 HTML 提取两本书，生成列表 <code>rows</code></p><p>，每项包含 <code>id</code>（字符串）、<code>title</code>、<code>price</code>（float）、<code>in_stock</code>（bool）。</p><p>验证第一项：<code>{"id": "101", "title": "Python 入门", "price": 59.0, "in_stock": True}</code>。</p>',
         starter: 'from bs4 import BeautifulSoup\n\nhtml = """\n<ul class="list">\n  <li class="item" data-id="101"><a class="title">Python 入门</a><span class="price">59.00</span><span class="stock">有货</span></li>\n  <li class="item" data-id="102"><a class="title">爬虫实战</a><span class="price">45.00</span><span class="stock">缺货</span></li>\n</ul>\n"""\nsoup = BeautifulSoup(html, "html.parser")\n\nrows = ?\nprint(rows)\n',
         tests: String.raw`assert len(rows) == 2, f"应有 2 条，当前 {len(rows)}"
 assert rows[0] == {"id": "101", "title": "Python 入门", "price": 59.0, "in_stock": True}, f"第一项不对：{rows[0]}"
@@ -650,7 +650,7 @@ print(rows)`
       },
       {
         id: 'crawler5-t2', title: '用 urljoin 补全相对链接', mode: 'tests', packages: ['beautifulsoup4'],
-        prompt: '<p>列表页 base 是 <code>"https://shop.example.com/books/"</p><p>。两条链接分别是 <code>"/book/1"</code> 与 <code>"detail/2"</code>。</p><p>用 <code>urljoin</code> 补全，存到 <code>urls</p><p>（<code>["https://shop.example.com/book/1", "https://shop.example.com/books/detail/2"]</code>）。</p>',
+        prompt: '<p>列表页 base 是 <code>"https://shop.example.com/books/"</code></p><p>。两条链接分别是 <code>"/book/1"</code> 与 <code>"detail/2"</code>。</p><p>用 <code>urljoin</code> 补全，存到 <code>urls</code></p><p>（<code>["https://shop.example.com/book/1", "https://shop.example.com/books/detail/2"]</code>）。</p>',
         starter: 'from urllib.parse import urljoin\n\nbase = "https://shop.example.com/books/"\nhrefs = ["/book/1", "detail/2"]\n\nurls = ?\nprint(urls)\n',
         tests: String.raw`assert urls == ["https://shop.example.com/book/1", "https://shop.example.com/books/detail/2"], f"结果不对：{urls}"
 print("检查点通过")`,
@@ -746,7 +746,7 @@ def get_with_retry(url, tries=3):
     tasks: [
       {
         id: 'crawler6-t1', title: '生成翻页 URL 列表', mode: 'tests',
-        prompt: '<p>写函数 <code>page_urls(base, start, end)</p><p>返回从 start 到 end（含）的 URL 列表，页码用查询参数 <code>page</code>。</p><p>验证：<code>page_urls("https://example.com/list", 1, 3)</p><p>得到 3 个 URL，第一个含 <code>page=1</code>，第三个含 <code>page=3</code>。</p>',
+        prompt: '<p>写函数 <code>page_urls(base, start, end)</code></p><p>返回从 start 到 end（含）的 URL 列表，页码用查询参数 <code>page</code>。</p><p>验证：<code>page_urls("https://example.com/list", 1, 3)</code></p><p>得到 3 个 URL，第一个含 <code>page=1</code>，第三个含 <code>page=3</code>。</p>',
         starter: 'from urllib.parse import urlencode\n\ndef page_urls(base, start, end):\n    pass\n\nprint(page_urls("https://example.com/list", 1, 3))\n',
         tests: String.raw`urls = page_urls("https://example.com/list", 1, 3)
 assert len(urls) == 3, f"应有 3 个 URL，当前是 {len(urls)}"
@@ -763,7 +763,7 @@ def page_urls(base, start, end):
       },
       {
         id: 'crawler6-t2', title: '计算指数退避时间', mode: 'tests',
-        prompt: '<p>写函数 <code>backoff(attempt, base=1, cap=30)</p><p>：第 attempt 次重试应等待 <code>base * 2 ** attempt</code> 秒，但不超过 cap。</p><p>attempt 从 0 开始：0→1、1→2、2→4、5→30（被 cap 截断）。</p>',
+        prompt: '<p>写函数 <code>backoff(attempt, base=1, cap=30)</code></p><p>：第 attempt 次重试应等待 <code>base * 2 ** attempt</code> 秒，但不超过 cap。</p><p>attempt 从 0 开始：0→1、1→2、2→4、5→30（被 cap 截断）。</p>',
         starter: 'def backoff(attempt, base=1, cap=30):\n    pass\n\nprint([backoff(i) for i in range(7)])\n',
         tests: String.raw`assert backoff(0) == 1, f"attempt=0 应为 1，当前 {backoff(0)}"
 assert backoff(1) == 2, f"attempt=1 应为 2，当前 {backoff(1)}"
@@ -806,7 +806,7 @@ print(type(data["slideshow"]["slides"]), len(data["slideshow"]["slides"]))`,
       {
         h: '分页接口的两种形式',
         p: [
-          '<strong>页码式</strong>：<code>?page=1&size=20</code>，返回里有 <code>total</code> 或 <code>has_more</code>。<strong>游标式</code>：返回 <code>{"items": [...], "next": "abc123"}</code>，下次带着 next 请求。',
+          '<strong>页码式</strong>：<code>?page=1&size=20</code>，返回里有 <code>total</code> 或 <code>has_more</code>。<strong>游标式</strong>：返回 <code>{"items": [...], "next": "abc123"}</code>，下次带着 next 请求。',
           '游标式的终止条件是 next 为 null 或空。这种设计在内容平台很常见，因为数据会实时变化，页码会错位。',
         ],
         code: [{
@@ -857,7 +857,7 @@ print(rows)`
       },
       {
         id: 'crawler7-t2', title: '模拟游标分页取完数据', mode: 'tests',
-        prompt: '<p>写函数 <code>collect(pages)</p><p>：pages 是一个「模拟接口」的字典，键是 cursor（第一页用 <code>None</code>），值是 <code>{"items": [...], "next": ...}</p><p>。从 None 开始，顺着 next 收集所有 items，直到 next 为 None。</p>',
+        prompt: '<p>写函数 <code>collect(pages)</code></p><p>：pages 是一个「模拟接口」的字典，键是 cursor（第一页用 <code>None</code>），值是 <code>{"items": [...], "next": ...}</code></p><p>。从 None 开始，顺着 next 收集所有 items，直到 next 为 None。</p>',
         starter: 'pages = {\n    None: {"items": [1, 2], "next": "a"},\n    "a": {"items": [3, 4], "next": "b"},\n    "b": {"items": [5], "next": None},\n}\n\ndef collect(pages):\n    pass\n\nprint(collect(pages))\n',
         tests: String.raw`assert collect(pages) == [1, 2, 3, 4, 5], f"结果不对：{collect(pages)}"
 assert collect({None: {"items": [], "next": None}}) == [], "空数据应返回空列表"
@@ -922,7 +922,7 @@ with open("books.json", "w", encoding="utf-8") as f:
     json.dump(rows, f, ensure_ascii=False, indent=2)
 
 print(open("books.json", encoding="utf-8").read()[:60])`,
-          out: '[\n  {\n    "id": 1,'
+          out: "[\n  {\n    \"id\": 1,\n    \"title\": \"Python 入门\",\n    \"price\": 59"
         }],
         tip: '要给别人用 Excel 打开时，写 csv 用 <code>encoding="utf-8-sig"</code>，能避免 Windows Excel 中文乱码。'
       },
@@ -964,7 +964,7 @@ conn.close()`,
     tasks: [
       {
         id: 'crawler8-t1', title: '把数据写成 csv', mode: 'tests',
-        prompt: '<p>把 <code>rows</p><p>（两本书）写成 <code>out.csv</code>，表头为 <code>id,title,price</code>，编码 utf-8。</p><p>然后读回，把行数存到 <code>row_count</code>，把第一本书的价格存到 <code>first_price</code>（float）。</p>',
+        prompt: '<p>把 <code>rows</code></p><p>（两本书）写成 <code>out.csv</code>，表头为 <code>id,title,price</code>，编码 utf-8。</p><p>然后读回，把行数存到 <code>row_count</code>，把第一本书的价格存到 <code>first_price</code>（float）。</p>',
         starter: 'import csv\nrows = [{"id": 1, "title": "Python 入门", "price": 59.0},\n        {"id": 2, "title": "爬虫实战", "price": 45.0}]\n\n# 写 csv\n\n# 读回\nrow_count = ?\nfirst_price = ?\nprint(row_count, first_price)\n',
         tests: String.raw`assert row_count == 2, f"row_count 应为 2，当前是 {row_count}"
 assert first_price == 59.0, f"first_price 应为 59.0，当前是 {first_price}"
@@ -1072,7 +1072,7 @@ print("我的主页" in profile.text)`,
     tasks: [
       {
         id: 'crawler9-t1', title: '解析 Set-Cookie 头', mode: 'tests',
-        prompt: '<p>给定响应头字符串 <code>header = "session_id=abc123; Path=/; HttpOnly"</p><p>，写函数 <code>cookie_value(header)</p><p>返回 cookie 的值 <code>"abc123"</code>（取第一个 <code>=</code> 与第一个 <code>;</code> 之间的内容）。</p>',
+        prompt: '<p>给定响应头字符串 <code>header = "session_id=abc123; Path=/; HttpOnly"</code></p><p>，写函数 <code>cookie_value(header)</code></p><p>返回 cookie 的值 <code>"abc123"</code>（取第一个 <code>=</code> 与第一个 <code>;</code> 之间的内容）。</p>',
         starter: 'header = "session_id=abc123; Path=/; HttpOnly"\n\ndef cookie_value(header):\n    pass\n\nprint(cookie_value(header))\n',
         tests: String.raw`assert cookie_value("session_id=abc123; Path=/; HttpOnly") == "abc123", "解析结果不对"
 assert cookie_value("token=xyz") == "xyz", "没有分号时也应正确"
@@ -1086,7 +1086,7 @@ print("检查点通过")`,
       },
       {
         id: 'crawler9-t2', title: '用字典模拟 Cookie 会话', mode: 'tests',
-        prompt: '<p>写类 <code>FakeSession</p><p>：<code>__init__</code> 初始化空字典 <code>cookies</code>；<code>set_cookie(k, v)</code> 写入；<code>header()</code> 返回形如 <code>"a=1; b=2"</code> 的字符串（按插入顺序）。</p>',
+        prompt: '<p>写类 <code>FakeSession</code></p><p>：<code>__init__</code> 初始化空字典 <code>cookies</code>；<code>set_cookie(k, v)</code> 写入；<code>header()</code> 返回形如 <code>"a=1; b=2"</code> 的字符串（按插入顺序）。</p>',
         starter: 'class FakeSession:\n    def __init__(self):\n        pass\n\n    def set_cookie(self, k, v):\n        pass\n\n    def header(self):\n        pass\n\ns = FakeSession()\ns.set_cookie("a", "1")\ns.set_cookie("b", "2")\nprint(s.header())\n',
         tests: String.raw`s = FakeSession()
 s.set_cookie("a", "1")
@@ -1172,7 +1172,7 @@ print(asyncio.run(main(urls)))`,
     tasks: [
       {
         id: 'crawler10-t1', title: '用异步并发模拟抓取', mode: 'tests',
-        prompt: '<p>写协程 <code>fetch_one(i, delay)</p><p>：<code>await asyncio.sleep(delay)</p><p> 后返回 <code>f"page-{i}"</code>。</p><p>写协程 <code>fetch_all(n, delay=0.2)</p><p>：并发抓取 0~n-1，返回结果列表，并记录总耗时 <code>elapsed</code>。</p><p>验证 n=4 时结果正确，耗时小于 0.6 秒。</p>',
+        prompt: '<p>写协程 <code>fetch_one(i, delay)</code></p><p>：<code>await asyncio.sleep(delay)</code></p><p> 后返回 <code>f"page-{i}"</code>。</p><p>写协程 <code>fetch_all(n, delay=0.2)</code></p><p>：并发抓取 0~n-1，返回结果列表，并记录总耗时 <code>elapsed</code>。</p><p>验证 n=4 时结果正确，耗时小于 0.6 秒。</p>',
         starter: 'import asyncio, time\n\nasync def fetch_one(i, delay):\n    pass\n\nasync def fetch_all(n, delay=0.2):\n    pass\n\nresults, elapsed = await fetch_all(4)\nprint(results, elapsed)\n',
         tests: String.raw`import asyncio, time
 results, elapsed = await fetch_all(4)
@@ -1193,7 +1193,7 @@ async def fetch_all(n, delay=0.2):
       },
       {
         id: 'crawler10-t2', title: '给并发加限流', mode: 'tests',
-        prompt: '<p>写协程 <code>limited_fetch(urls, limit)</p><p>用 <code>Semaphore</code> 限制并发，记录观测到的最大并发数 <code>peak</code>，返回 <code>(结果列表, peak)</code>。每个任务 <code>await asyncio.sleep(0.05)</code>。</p><p>用 5 个 URL、limit=2 验证：结果顺序正确且 <code>peak &lt;= 2</code>。</p>',
+        prompt: '<p>写协程 <code>limited_fetch(urls, limit)</code></p><p>用 <code>Semaphore</code> 限制并发，记录观测到的最大并发数 <code>peak</code>，返回 <code>(结果列表, peak)</code>。每个任务 <code>await asyncio.sleep(0.05)</code>。</p><p>用 5 个 URL、limit=2 验证：结果顺序正确且 <code>peak &lt;= 2</code>。</p>',
         starter: 'import asyncio\n\ncurrent = 0\npeak = 0\n\nasync def limited_fetch(urls, limit):\n    pass\n\nresults, peak = await limited_fetch([f"u{i}" for i in range(5)], 2)\nprint(results, peak)\n',
         tests: String.raw`import asyncio
 current = 0
@@ -1264,7 +1264,7 @@ html = """
 <li class="book"><a class="title" href="/b/2">爬虫实战</a><span class="price">¥45.00</span><span class="rating">4.6</span><span class="stock">缺货</span></li>
 """
 print(parse_page(html, "https://shop.example.com/"))`,
-          out: "[{'title': 'Python 入门', 'url': 'https://shop.example.com/b/1', 'price': 59.0, 'rating': 4.8, 'in_stock': True}, {...}]"
+          out: "[{'title': 'Python 入门', 'url': 'https://shop.example.com/b/1', 'price': 59.0, 'rating': 4.8, 'in_stock': True}, {'title': '爬虫实战', 'url': 'https://shop.example.com/b/2', 'price': 45.0, 'rating': 4.6, 'in_stock': False}]"
         }],
         tip: '先写解析函数并用样本测试，再去接真实网络。这样 90% 的 bug 在「不联网」的状态下就能发现。'
       },
@@ -1302,7 +1302,7 @@ print(validate(sample))`,
     tasks: [
       {
         id: 'crawler11-t1', title: '写完整的解析函数', mode: 'tests', packages: ['beautifulsoup4'],
-        prompt: '<p>实现 <code>parse_page(html, base)</p><p>：解析所有 <code>li.book</p><p>，返回列表，每项含 <code>title</code>、<code>url</code>（urljoin 补全）、<code>price</code>（float，去掉 ¥ 与逗号）、<code>in_stock</code>（bool）。</p><p>样本有两条，第二条缺货。</p>',
+        prompt: '<p>实现 <code>parse_page(html, base)</code></p><p>：解析所有 <code>li.book</code></p><p>，返回列表，每项含 <code>title</code>、<code>url</code>（urljoin 补全）、<code>price</code>（float，去掉 ¥ 与逗号）、<code>in_stock</code>（bool）。</p><p>样本有两条，第二条缺货。</p>',
         starter: 'from bs4 import BeautifulSoup\nfrom urllib.parse import urljoin\n\nhtml = """\n<li class="book"><a class="title" href="/b/1">Python 入门</a><span class="price">¥1,299.00</span><span class="stock">有货</span></li>\n<li class="book"><a class="title" href="detail/2">爬虫实战</a><span class="price">¥45.00</span><span class="stock">缺货</span></li>\n"""\nbase = "https://shop.example.com/books/"\n\ndef parse_page(html, base):\n    pass\n\nrows = parse_page(html, base)\nprint(rows)\n',
         tests: String.raw`rows = parse_page(html, base)
 assert len(rows) == 2, f"应有 2 条，当前 {len(rows)}"
@@ -1340,7 +1340,7 @@ print(rows)`
       },
       {
         id: 'crawler11-t2', title: '写数据校验函数', mode: 'tests',
-        prompt: '<p>实现 <code>validate(rows)</p><p>，返回问题列表（字符串）：</p><ul><li>空数据 → <code>"没有抓到任何数据"</li><li>某条缺 title → <code>"第 i 条缺 title"</code></li><li>价格 ≤ 0 → <code>"第 i 条价格异常"</code></li><li>书名重复 → <code>"存在重复书名"</code></li></ul>',
+        prompt: '<p>实现 <code>validate(rows)</code></p><p>，返回问题列表（字符串）：</p><ul><li>空数据 → <code>"没有抓到任何数据"</code></li><li>某条缺 title → <code>"第 i 条缺 title"</code></li><li>价格 ≤ 0 → <code>"第 i 条价格异常"</code></li><li>书名重复 → <code>"存在重复书名"</code></li></ul>',
         starter: 'def validate(rows):\n    pass\n\nprint(validate([{"title": "A", "price": 59.0}, {"title": "A", "price": 0}]))\n',
         tests: String.raw`assert validate([]) == ["没有抓到任何数据"], f"空数据返回不对：{validate([])}"
 bad = [{"title": "A", "price": 59.0}, {"title": "A", "price": 0}]
@@ -1368,7 +1368,7 @@ print("检查点通过")`,
       },
       {
         id: 'crawler11-t3', title: '生成项目报告', mode: 'tests',
-        prompt: '<p>给定 <code>rows</p><p>（四条记录，含 title、price、in_stock），生成报告字典 <code>report</p><p>：<code>{"count": 总条数, "avg_price": 平均价（两位小数）, "out_of_stock": 缺货数}</code>。</p>',
+        prompt: '<p>给定 <code>rows</code></p><p>（四条记录，含 title、price、in_stock），生成报告字典 <code>report</code></p><p>：<code>{"count": 总条数, "avg_price": 平均价（两位小数）, "out_of_stock": 缺货数}</code>。</p>',
         starter: 'rows = [\n    {"title": "A", "price": 59.0, "in_stock": True},\n    {"title": "B", "price": 45.0, "in_stock": False},\n    {"title": "C", "price": 69.0, "in_stock": True},\n    {"title": "D", "price": 30.0, "in_stock": False},\n]\n\nreport = ?\nprint(report)\n',
         tests: String.raw`assert report == {"count": 4, "avg_price": 50.75, "out_of_stock": 2}, f"报告不对：{report}"
 print("检查点通过")`,

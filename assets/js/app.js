@@ -175,12 +175,17 @@ function pickProgressFile() {
     input.type = 'file';
     input.accept = 'application/json,.json';
     input.style.display = 'none';
-    document.body.appendChild(input);
-    input.addEventListener('change', () => {
-      const file = input.files && input.files[0];
+    let settled = false;
+    const finish = (file) => {
+      if (settled) return;
+      settled = true;
       input.remove();
       resolve(file || null);
-    });
+    };
+    document.body.appendChild(input);
+    input.addEventListener('change', () => finish(input.files && input.files[0]));
+    // Chrome / Edge / Safari 支持 cancel：用户点了取消也要把 Promise 收掉，避免留下未完成的输入框
+    input.addEventListener('cancel', () => finish(null));
     input.click();
   });
 }
@@ -188,6 +193,10 @@ function pickProgressFile() {
 async function importProgress() {
   const file = await pickProgressFile();
   if (!file) return;
+  if (file.size > 5 * 1024 * 1024) {
+    toast('进度文件超过 5 MB，请确认选的是本站导出的 JSON', 'warn');
+    return;
+  }
   let parsed;
   try {
     parsed = parseProgressFile(await file.text());
@@ -205,7 +214,7 @@ function openImportDialog(parsed, fileName) {
   const mask = document.createElement('div');
   mask.className = 'modal-mask';
   mask.innerHTML = `
-    <div class="modal-card import-card" role="dialog" aria-modal="true" aria-labelledby="import-title">
+    <div class="modal-card import-card" role="dialog" aria-modal="true" aria-labelledby="import-title" tabindex="-1">
       <h3 id="import-title">导入学习进度</h3>
       <div class="import-file">文件：${esc(fileName)}</div>
       <div class="import-stats">
@@ -232,9 +241,25 @@ function openImportDialog(parsed, fileName) {
       </div>
     </div>`;
   document.body.appendChild(mask);
+  const previousFocus = document.activeElement;
+  const card = mask.querySelector('.modal-card');
+  const firstRadio = mask.querySelector('input[name="import-mode"]');
+  if (firstRadio) firstRadio.focus(); else card.focus();
 
-  const close = () => { mask.remove(); document.removeEventListener('keydown', onKey); };
-  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const close = () => {
+    mask.remove();
+    document.removeEventListener('keydown', onKey);
+    if (previousFocus && previousFocus.isConnected && previousFocus.focus) previousFocus.focus();
+  };
+  const onKey = (e) => {
+    if (e.key === 'Escape') { close(); return; }
+    if (e.key !== 'Tab') return;
+    const items = [...mask.querySelectorAll('button, input, [href], select, textarea')].filter(el => !el.disabled);
+    if (!items.length) return;
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
   document.addEventListener('keydown', onKey);
   mask.addEventListener('click', (e) => { if (e.target === mask) close(); });
   mask.querySelector('[data-modal="cancel"]').onclick = close;
@@ -454,7 +479,8 @@ function initDemoTask(task) {
   if (!wrap) return;
   const ta = wrap.querySelector('.ed-area');
   if (!ta) return;
-  ta.value = progress.getDraft(task.id) || task.starter || '';
+  // 示例题不读正式草稿，避免把用户正在做的题目代码带到首页
+  ta.value = task.starter || '';
   autoGrow(ta);
   syncEditorChrome(wrap, ta);
 }
@@ -694,7 +720,8 @@ function renderToc(ch) {
 }
 
 function renderTask(task, opts = {}) {
-  const passed = progress.taskDone(task.id);
+  // 首页示例题只是试玩，不读取正式进度，避免把示例状态当成学习记录
+  const passed = opts.demo ? false : progress.taskDone(task.id);
   return `
     <div class="task ${passed ? 'passed' : ''}" data-task="${task.id}" data-mode="${task.mode}"
       ${opts.demo ? `data-demo-task="${task.id}" data-demo="1"` : ''}>
@@ -734,13 +761,11 @@ function bindEditorEvents() {
   view.querySelectorAll('.task').forEach(wrap => {
     const ta = wrap.querySelector('.ed-area');
     if (!ta) return;
-    let timer = null;
     ta.addEventListener('input', () => {
       autoGrow(ta);
       syncEditorChrome(wrap, ta);
-      clearTimeout(timer);
-      const id = wrap.dataset.task;
-      timer = setTimeout(() => progress.setDraft(id, ta.value), 500);
+      // 示例题不写入正式草稿；正式题立即更新内存，落盘由 progress 合并写入，刷新/关页不丢最后输入
+      if (wrap.dataset.demo !== '1') progress.setDraft(wrap.dataset.task, ta.value);
     });
     ta.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
@@ -827,10 +852,12 @@ function packagesOf(task, chapter) {
 async function judgeTask(wrap) {
   const data = taskObjOf(wrap);
   if (!data) return;
+  if (wrap.dataset.busy === '1') return;
+  wrap.dataset.busy = '1';
   const { task, chapter } = data;
   const ta = wrap.querySelector('.ed-area');
   const code = ta.value;
-  progress.setDraft(task.id, code);
+  if (wrap.dataset.demo !== '1') progress.setDraft(task.id, code);
 
   const judgeBtn = wrap.querySelector('[data-act="judge-task"]');
   const runBtn = wrap.querySelector('[data-act="run-task"]');
@@ -876,6 +903,7 @@ async function judgeTask(wrap) {
     setOut(wrap, `<span class="o-label">环境出错</span>${esc(e.message || String(e))}`, 'err');
     toast('Python 环境加载失败，请检查网络后刷新', 'warn');
   } finally {
+    wrap.dataset.busy = '0';
     judgeBtn.disabled = false;
     if (runBtn) runBtn.disabled = false;
   }
@@ -948,14 +976,17 @@ function markTaskUI(wrap, task, passed, msg) {
 }
 
 function onTaskPassed(wrap, task, chapter, demo) {
+  const live = wrap.isConnected;
   if (demo) {
-    markTaskUI(wrap, task, true);
+    if (live) markTaskUI(wrap, task, true);
     toast('示例题通过！正式学习从第 0 节开始，去目录挑一节吧');
     return;
   }
   progress.markTask(task.id, true);
-  markTaskUI(wrap, task, true);
-  syncChapterState(chapter);
+  if (live) {
+    markTaskUI(wrap, task, true);
+    syncChapterState(chapter);
+  }
   const tasks = chapterTasks(chapter);
   const allDone = tasks.every(t => progress.taskDone(t.id));
   if (allDone) {
@@ -968,7 +999,8 @@ function onTaskPassed(wrap, task, chapter, demo) {
     }
   }
   updateHeaderProgress();
-  syncChapterState(chapter);
+  // 提交后立刻切到别的章节时，异步判题结果不能再去改当前页面的状态徽标
+  if (live) syncChapterState(chapter);
 }
 
 function syncChapterState(chapter) {
@@ -1043,6 +1075,11 @@ function bindCommonEvents() {
   });
   document.querySelectorAll('[data-act="locked-next"]').forEach(el => {
     el.onclick = (e) => {
+      // 解锁后同一个链接会继续留在 DOM 里，点击时按当前状态判断，不能永久拦截
+      const href = el.getAttribute('href') || '';
+      const id = href.startsWith('#/lesson/') ? decodeURIComponent(href.slice(9)) : '';
+      const target = id ? chapterById(id) : null;
+      if (target && isUnlocked(target)) return;
       e.preventDefault();
       toast('先完成上一节的练习（或标记读完），才会解锁这一节', 'warn');
     };
@@ -1098,7 +1135,7 @@ view.addEventListener('click', (e) => {
     if (!confirm('确定把代码恢复成初始模板？你当前写的内容会丢失。')) return;
     const ta = wrap.querySelector('.ed-area');
     ta.value = data.task.starter || '';
-    progress.setDraft(data.task.id, ta.value);
+    if (wrap.dataset.demo !== '1') progress.setDraft(data.task.id, ta.value);
     autoGrow(ta);
     syncEditorChrome(wrap, ta);
     const out = wrap.querySelector('.ed-out');
@@ -1113,7 +1150,13 @@ async function runInlineCode(btn) {
   const item = codeStore.get(key);
   if (!item) return;
   const box = btn.closest('.codeblock');
-  const out = box.querySelector('.cb-out');
+  let out = box.querySelector('.cb-out');
+  if (!out) {
+    // 兼容没有预置输出区的代码块（例如未来加了「无 out」的示例）
+    out = document.createElement('div');
+    out.className = 'cb-out';
+    box.appendChild(out);
+  }
   out.hidden = false;
   out.className = 'cb-out';
   out.innerHTML = `<span class="o-label">运行中</span>${pyStatusText()}`;
