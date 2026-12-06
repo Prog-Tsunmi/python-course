@@ -1,4 +1,4 @@
-// Web Worker：真正执行 Pyodide。主线程可以在 45 秒后直接 terminate 这个 Worker，
+// Web Worker：真正执行 Pyodide。主线程可以在 30 秒后直接 terminate 这个 Worker，
 // 所以 `while True: pass` 之类死循环不会再冻结整个页面。
 let HARNESS = '';
 let bases = [];
