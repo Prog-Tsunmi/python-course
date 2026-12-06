@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小白学 Python · 浏览器里就能跑</title>
+<meta name="description" content="从零基础到工程实践的 Python 闯关教程：章节阅读、在线运行、练习自动判题，答对解锁下一节。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300d294'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='17' font-weight='700' text-anchor='middle' fill='%23020618'%3Epy%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<div id="app">
+  <header class="site-header">
+    <a class="brand" href="#/" aria-label="回到首页">
+      <span class="brand-mark">py</span>
+      <span class="brand-text">小白学 Python</span>
+    </a>
+    <nav class="site-nav">
+      <a href="#/" data-nav="home">课程目录</a>
+      <a href="#/lesson/basic01" data-nav="lesson">继续学习</a>
+      <a href="#/about" data-nav="about">使用说明</a>
+    </nav>
+    <div class="header-progress" title="已通关章节 / 全部章节">
+      <span class="hp-label">通关</span>
+      <span class="hp-track"><i id="hp-fill" style="width:0%"></i></span>
+      <span class="hp-num" id="hp-num">0/0</span>
+    </div>
+    <a class="mobile-about" href="#/about">说明</a>
+  </header>
+  <main id="view" class="view"></main>
+  <footer class="site-footer">
+    <span>纯静态 · 无后端 · Pyodide 浏览器本地运行 Python</span>
+    <span class="sep">·</span>
+    <span>学习进度只保存在本机浏览器</span>
+  </footer>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="boot-error" class="boot-error" hidden></div>
+
+<script type="module" src="assets/js/app.js"></script>
+</body>
+</html>

@@ -1,2 +1,207 @@
-# python-course
-纯静态闯关式 Python 教程：54 节、117 道自动判题练习，浏览器内 Pyodide 运行
+# 小白学 Python · 浏览器里就能跑
+
+一个**纯静态、无后端**的闯关式 Python 教程站：54 节课、117 道可自动判分的练习，覆盖 Python 基础 / 进阶 / 工程化与发布 / 爬虫 / 数据分析五个板块。所有代码都在浏览器里用 [Pyodide](https://pyodide.org/) 本地运行，学习进度存在 `localStorage`，不需要注册、不需要服务器、不需要数据库。
+
+站点内置「使用说明」页（`#/about`），用一句话讲清怎么判题、怎么解锁、有哪些限制。
+
+页面结构与视觉参考 <https://learn-py.org/>：深色底 + 薄荷绿强调色，首页 = 大标题 + 可运行示例卡 + 五板块课程目录；章节页 = 左侧章节列表 + 中间正文/练习 + 右侧本节目录。
+
+---
+
+## 1. 文件结构
+
+```
+python-course/
+├── index.html                  # 唯一入口页（站点壳：品牌、导航、总进度、#view、footer、toast）
+├── assets/
+│   ├── css/
+│   │   └── style.css           # 全站样式（深色主题、三栏章节布局、代码块、练习卡、响应式）
+│   └── js/
+│       ├── app.js              # 路由、首页、章节页渲染、判题、解锁、交互（ES module 入口）
+│       ├── pyRunner.js         # Pyodide 加载 + 执行/判题 harness（含 out_text 捕获）
+│       ├── progress.js         # localStorage 进度层（完成、草稿、解锁、重置、导出）
+│       └── highlight.js        # 自包含 Python 语法高亮（无第三方依赖）
+├── content/
+│   ├── curriculum.js           # 总装：合并五个板块、扁平顺序、_sid 注入、查询函数
+│   ├── basic.js                # Python 基础（14 节）
+│   ├── advanced.js             # Python 进阶（13 节）
+│   ├── engineering.js          # 工程化与发布（6 节）
+│   ├── crawler.js              # Python 爬虫（11 节）
+│   └── data.js                 # Python 数据分析（10 节）
+├── tools/                      # 仅开发自测用，部署时可以整目录删掉
+│   ├── dump-tasks.mjs          # 把全部题目导出成 /tmp/tasks.json
+│   ├── validate.py             # 用本机 Python 跑「参考答案 + 判题脚本」，确认每题必过
+│   ├── browser-test.py         # Playwright 端到端测试（首页/判题/解锁/刷新/草稿）
+│   └── run-blocks.py           # 批量执行全部示例代码块
+├── package.json                # 只为了让 Node 把 content/*.js 当 ES module，站点本身不依赖 Node
+└── README.md
+```
+
+**没有构建步骤**：浏览器直接加载 ES module，改完文件刷新即可。也**没有依赖**：不用 npm install、不用打包器。
+
+---
+
+## 2. 本地预览
+
+必须用 HTTP 服务打开（ES module 与 `fetch` 在 `file://` 下会被浏览器拦截）。
+
+```bash
+cd python-course
+python3 -m http.server 8000
+# 打开 http://localhost:8000
+```
+
+也可以用：
+
+```bash
+npx serve .          # 或 npx http-server -p 8000
+```
+
+> 首次点「运行」需要从 CDN 下载 Pyodide（约 10 MB），等 5–20 秒；之后再点就很快。pandas / beautifulsoup4 第一次加载也要额外下载，页面顶部/判题区会显示「正在加载 xxx」。
+
+---
+
+## 3. 部署到 GitHub Pages
+
+1. 新建仓库（或使用已有的个人站点仓库），把 `python-course/` 里的全部文件推到仓库。
+   - 如果希望站点在根路径 `https://用户名.github.io/`：直接把 `index.html`、`assets/`、`content/` 放在仓库根目录。
+   - 如果希望站点在子路径 `https://用户名.github.io/python-course/`：把整个 `python-course/` 目录推上去即可（所有引用都是相对路径，无需改配置）。
+2. 仓库 **Settings → Pages**：Source 选 `Deploy from a branch`，Branch 选 `main`，目录选 `/ (root)`（或你放文件的目录）。
+3. 等 1–2 分钟，访问 Pages 给出的地址。
+4. 建议顺手删掉 `tools/` 和 `package.json`（不影响运行，但没必要公开）。
+
+注意：GitHub Pages 走 HTTPS，Pyodide 也从 HTTPS CDN 加载，不存在混合内容问题。自定义域名同理。
+
+---
+
+## 4. 功能与实现要点
+
+### 路由
+
+- `#/` 首页；`#/lesson/<chapterId>` 章节页；`#catalog-<tag>` 首页板块锚点。
+- 章节顺序由 `content/curriculum.js` 决定（基础 → 进阶 → 工程化 → 爬虫 → 数据分析）。
+
+### 闯关与解锁
+
+- 一节的所有练习都通过（`task` 全部标记 done）→ 该节完成；无练习的章节用「标记本节已完成」。
+- 解锁规则：**前一节已完成**才解锁；或点「解锁全部章节（自由浏览）」进入 `free` 模式。
+- 进度键：`localStorage['pycourse.progress.v1']`，结构：
+
+```json
+{ "v": 1, "done": {"basic00": true}, "task": {"basic01-t1": true},
+  "drafts": {"basic01-t2": "print(...)"}, "last": "basic01", "free": false, "updated": 0 }
+```
+
+刷新后：完成状态、草稿代码、上次访问的章节都在。
+
+### 判题协议
+
+题目对象字段：
+
+```js
+{
+  id: 'data6-t1', title: '按类别分组求和多指标',
+  mode: 'tests',            // 'tests' 跑隐藏断言；'output' 比对打印输出
+  prompt: '<p>题面 HTML</p>',
+  starter: '...',           // 初始代码
+  tests: '...',             // Python 断言脚本（与用户代码同一命名空间）
+  expect: '...',            // output 模式下期望的标准输出
+  hint: '...', solution: '...',
+  packages: ['pandas']      // 需要预加载的 Pyodide 包
+}
+```
+
+执行流程（见 `pyRunner.js` 的 `HARNESS`）：
+
+1. 用户代码编译时带 `ast.PyCF_ALLOW_TOP_LEVEL_AWAIT`，所以 `async/await` 章节可以直接写顶层 `await`。
+2. 在一个**全新的命名空间** `{"__name__": "__main__"}` 里 `exec`，两次运行之间不串变量。
+3. `print` 被 tee 到缓冲区，运行结束后赋予 `out_text`，判题脚本可以断言输出内容。
+4. 判题脚本紧随用户代码在同一命名空间执行，`assert` 失败即 `fail`，全部通过即 `pass`。
+5. 结果用 `__PYRESULT__ + json` 回传；界面拿到 `status/output/message/line`。
+
+`output` 模式会做归一化后逐行严格比较（去行尾空格、去首尾空行）。
+
+### 代码高亮
+
+`highlight.js` 是手写词法扫描（关键字、内置名、字符串含三引号与前缀、数字、注释、运算符、函数调用），不引第三方库，因此断网也能正常显示（只是代码跑不了）。
+
+### 第三方包
+
+`ensurePackages()` 先 `pyodide.loadPackage(name)`；如果官方分发里没有这个包，自动兜底用 `micropip.install(name)`。进入章节时会在后台预取本章需要的包，避免点「运行」才开始下载。
+
+---
+
+## 5. 自己加课
+
+在 `content/*.js` 里追加一个对象即可（`curriculum.js` 会自动收编并注入 `_sid`）：
+
+```js
+{
+  id: 'basic10', num: '基础 10', title: '新的一节', type: 'practice', minutes: 30,
+  desc: '一句话简介',
+  intro: '本节导语',
+  sections: [
+    { h: '小节标题', p: ['段落…'], code: [{ cap: '示例', run: true, code: String.raw`print(1)`, out: '1' }],
+      tip: '提示', warn: '警告', list: ['要点'] }
+  ],
+  tasks: [ /* 见上面的判题协议 */ ]
+}
+```
+
+加完跑一遍自测（第 6 节），确认参考答案能过。
+
+---
+
+## 6. 自测命令（开发用）
+
+```bash
+# 1) 导出题目
+node tools/dump-tasks.mjs
+
+# 2) 用本机 Python 验证：117 条参考答案全部通过、starter 不会直接通过
+python3 tools/validate.py
+
+# 3) 起服务后跑端到端（需 playwright + 本机 chromium）
+python3 -m http.server 8123 &
+python3 tools/browser-test.py
+
+# 4) 批量跑全部可运行示例代码块
+python3 tools/run-blocks.py
+```
+
+本次交付前的实测结果：
+
+- 117 / 117 条参考答案通过本地判题；无 starter 直接通过。
+- 浏览器端：首页 5 个板块、54 节、117 题；章节页侧栏 15 项（14 节 + 全部目录）；
+- `basic00` 标记完成 → `basic01` 解锁 → 两题连续通过 → 章节「✓ 已通关」→ 下一节按钮可点；
+- 刷新后章节状态、题目状态、草稿代码都还在；刷新后直接访问 `basic02` 也正常；
+- 自由模式可解锁锁定章节；pandas 判题通过（首次约 8 秒，含加载）；示例代码块内联运行有输出；控制台 0 报错；
+- 54 章逐页渲染无异常；102 个「可运行」代码块在浏览器里批量执行，0 报错；另有 32 个代码块不给运行按钮（依赖 input()、sqlite3、真实网络/文件，或本身就是故意展示报错的片段）。
+
+---
+
+## 7. 已知局限（提前说明）
+
+1. **必须联网**：Pyodide 运行时（约 10 MB）与 pandas / beautifulsoup4 都从 jsDelivr CDN 下载。`pyRunner.js` 会依次尝试 `gcore.jsdelivr.net`、`testingcf.jsdelivr.net`、`cdn.jsdelivr.net` 三个节点，哪个通用哪个；都不可用时给出明确提示。第一次要等几秒到几十秒，第二次起走浏览器缓存。
+2. **不支持 `input()`**：浏览器里没有 stdin，练习都设计成不需要交互输入。需要输入的场景请本地运行。
+3. **`sqlite3` 在 Pyodide 里不可用**：爬虫 08 的建表/插入/查询示例标了「需本地运行」，练习改成写 SQL 字符串来判题。
+4. **网络请求类示例不能跑**：爬虫章节的真实 `requests` / `urllib` 抓取代码标了「需本地运行」，因为 Pyodide 的 socket 受限、且有同源/CORS 限制。判题只用本地字符串和纯逻辑，能正常判。
+5. **线程 / 进程章节的限制**：Pyodide 没有真正的多线程与多进程，`threading` 示例标了「需本地运行」；`async/await` 是完整支持的，所以异步练习可以在浏览器里做。
+6. **matplotlib 不在浏览器里跑**：包太大、渲染路径不同，绘图示例标「需本地运行」；判题只考「图表数据准备」（分组、分箱、环比），这些是纯 pandas。
+7. **进度只在本机**：`localStorage` 是浏览器本地存储，换浏览器/清缓存/换设备都会丢。想备份可用控制台里的 `progress.exportText()`（或自己点开 localStorage 复制）。
+8. **判题是「跑断言」而不是沙箱**：判题脚本与用户代码在同一命名空间，用户理论上可以改写判题用到的变量。这是学习站，不是考试系统。
+9. **没有账号、没有排行榜、没有后端**：这是给个人网站用的静态站，全部逻辑在浏览器里。
+10. **首次加载慢**：Pyodide 冷启动 5–20 秒（网络差更久），属正常现象；页面会显示状态文案。
+11. **移动端**：布局做了响应式（<1080px 折叠侧栏、<720px 单栏），但手机上写代码体验有限，建议桌面端学习。
+
+---
+
+## 8. 内容地图
+
+| 板块 | 节数 | 代表章节 |
+| --- | --- | --- |
+| Python 基础 | 14 | 安装与第一个程序 / List 与 Tuple / 函数 / 面向对象 / 文件读写与 json-csv |
+| Python 进阶 | 13 | 魔法方法 / 元类 / 线程与进程 / 装饰器 / dataclass / async-await |
+| 工程化与发布 | 6 | pyproject.toml / ruff / pytest / logging / 打包发布到 PyPI |
+| Python 爬虫 | 11 | 合规边界 / BeautifulSoup / 翻页与退避 / 接口抓取 / sqlite3 / 综合实战 |
+| Python 数据分析 | 10 | DataFrame / 筛选 / 清洗 / 透视表 / 合并 / 可视化 / 两个综合项目 |

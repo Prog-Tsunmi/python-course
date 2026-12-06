@@ -1,0 +1,6 @@
+{
+  "name": "xiaobai-python-course",
+  "private": true,
+  "type": "module",
+  "description": "静态站点：课程内容 | 仅供本地工具链识别 ESM，站点本身不需要 Node"
+}
