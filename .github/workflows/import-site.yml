@@ -1,0 +1,35 @@
+name: Import course site
+
+on:
+  push:
+    paths:
+      - TRIGGER.md
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download and replace site
+        run: |
+          curl -fsSL -o /tmp/site.zip "https://aka.doubaocdn.com/s/0mAIKWnkEV"
+          rm -rf /tmp/site
+          mkdir -p /tmp/site
+          unzip -q /tmp/site.zip -d /tmp/site
+          cp -R /tmp/site/python-course/. .
+          rm -f TRIGGER.md
+          rm -f .github/workflows/import-site.yml
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Update course site: bug fixes and Web Worker runner [skip ci]" || echo "no changes"
+          git push
