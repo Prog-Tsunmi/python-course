@@ -34,9 +34,12 @@ jobs:
           ls -lh
 
       - name: Create GitHub Release
+        id: release
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set +e
           cat > /tmp/release-notes.md <<'EOF'
           # 小白学 Python · 全部版本归档
 
@@ -65,10 +68,35 @@ jobs:
           gh release create v1.0.0 dist/*.zip dist/SHA256SUMS.txt \
             --title "小白学 Python · 全部版本归档（v1.0.0）" \
             --notes-file /tmp/release-notes.md \
-            --target 11102e037af3deb0c38c151ef0968db1dda02b3d
+            --target 11102e037af3deb0c38c151ef0968db1dda02b3d > /tmp/release.log 2>&1
+          rc=$?
+          echo "$rc" > /tmp/release.rc
+          cat /tmp/release.log
+          exit 0
+
+      - name: Record release failure diagnostic
+        if: steps.release.outcome == 'failure'
+        run: |
+          {
+            echo "# Release failure diagnostic"
+            echo ""
+            echo "exit_code=$(cat /tmp/release.rc 2>/dev/null || echo unknown)"
+            echo ""
+            echo '```text'
+            cat /tmp/release.log 2>/dev/null || true
+            echo '```'
+            echo ""
+            echo "## gh auth status"
+            echo '```text'
+            gh auth status 2>&1 || true
+            echo '```'
+          } > RELEASE_DIAGNOSTIC.txt
+          git add RELEASE_DIAGNOSTIC.txt
+          git commit -m "Record release failure diagnostic [skip ci]" || true
+          git push || true
 
       - name: Remove one-shot workflow
-        if: success()
+        if: success() && steps.release.outcome == 'success'
         run: |
           git rm -f .github/workflows/release-all-versions.yml TRIGGER.md || true
           git commit -m "Remove one-shot release workflow [skip ci]" || true
