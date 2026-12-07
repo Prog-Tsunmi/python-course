@@ -78,8 +78,13 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Attach APK to GitHub Release
-        continue-on-error: true
+      - name: Publish APK to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload v1.1.0-android android/app/build/outputs/apk/debug/app-debug.apk --clobber
+        run: |
+          gh release view v1.2.0-android > /dev/null 2>&1 || \
+            gh release create v1.2.0-android \
+              --title "小白学 Python · Android APK（v1.2.0）" \
+              --notes "Copyright (c) 2026 tsunmi. Licensed under the Tsunmi Source Available License v3.5: https://github.com/Prog-Tsunmi/About-Me/blob/main/LICENSE" \
+              --latest
+          gh release upload v1.2.0-android android/app/build/outputs/apk/debug/app-debug.apk --clobber

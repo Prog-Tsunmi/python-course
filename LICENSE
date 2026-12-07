@@ -1,0 +1,59 @@
+TSUNMI SOURCE AVAILABLE LICENSE v3.5 (2026)
+
+Copyright (c) 2026 tsunmi. All rights reserved.
+
+Effective Date: December 7th, 2026
+
+Preamble
+This Tsunmi Source Available License (the "License") is a limited open-source, source-available license. It governs the use, modification, and distribution of all software, code, and associated documentation files (collectively the "Software") created by and attributed to tsunmi. This License applies to all tsunmi projects unless a separate explicit notice states otherwise. By exercising any rights to the Software, you accept and agree to be bound by the terms of this License.
+
+1. Universal Application
+This License applies to every code file, script, component, and software asset created by tsunmi across all repositories, projects, and distributions, unless a separate written notice in the repository, file header, or project documentation explicitly states a different license.
+
+2. Definitions
+- "You" (or "Your") refers to any individual or entity exercising permissions granted by this License.
+- "Personal Use" means use solely for your own private, individual purposes, including personal learning, experimentation, modification and private testing, with no involvement of a school, workplace, company, for‑profit group, or organised non‑profit entity.
+- "Non‑Profit Organisation" means an organised entity established for non-commercial, charitable, community or public benefit purposes, not operating for private profit or distribution of profit to owners.
+- "Restricted Organisation Use" means any use by or for a school, educational institution, workplace, company, business, or for‑profit group, regardless of whether the use itself generates direct revenue.
+- "Distribution" means any form of sharing, publishing, uploading, transferring or making available the Software or a Derivative Work to any third party, including posting on public code platforms such as GitHub, providing downloads, or offering it as an online service.
+- "Derivative Work" means any work, in source or object form, that is based on or derived from the Software, including modifications, enhancements, adaptations, and combined works incorporating substantial portions of the Software.
+- "Original tsunmi Code" means the Software as originally authored and distributed by tsunmi, without modifications made by You or any third party.
+
+3. Granted Permissions (No Prior Written Permission Required)
+Subject to the terms of this License, You are granted a worldwide, non-exclusive, non-transferable, non-sublicensable right to:
+   a) Do anything with the Software for your own Personal Use, including modifying, adapting, experimenting with, and running the Software privately.
+   b) Submit bug fixes, enhancements, or other changes as contributions to the original repository maintained by tsunmi.
+   c) Distribute verbatim, unmodified copies of the Original tsunmi Code, provided that you retain all copyright and license notices and conspicuously cite the original author: “Original by tsunmi”.
+   d) Distribute a Derivative Work only if you have obtained separate prior written permission from tsunmi and comply with any attribution requirement stated in that permission.
+
+4. Special Provision for Non‑Profit Organisations
+Non‑Profit Organisations are welcome to use the Software and may receive the same scope of rights granted for Personal Use, but such use is not permitted under this License alone. A Non‑Profit Organisation must contact tsunmi and obtain a separate special non‑profit license before commencing any use of the Software.
+
+5. Prohibited Actions (Require Separate Prior Written Permission)
+Any Restricted Organisation Use is prohibited without separate prior written permission from tsunmi. This includes, but is not limited to, use for school coursework, classroom teaching, internal company workflows, commercial projects, or any activity performed on behalf of a for‑profit group.
+Without limiting the foregoing, You may NOT:
+   a) Use the Software for Restricted Organisation Use without a separate written agreement from tsunmi.
+   b) Distribute any Derivative Work without prior written permission, except as explicitly allowed under Section 3.d.
+   c) Remove, obscure, or alter any proprietary rights notices, copyright notices, or required attribution statements.
+   d) Resell, sublicense, or package the Software or Derivative Works for commercial purposes without a separate written agreement.
+   e) Offer the Software or a Derivative Work as a hosted service to third parties without a separate written agreement.
+
+6. Permission Requests
+To obtain permission for Restricted Organisation Use, commercial licensing, non‑profit special licensing, distribution of Derivative Works, or any other use not expressly permitted by this License, contact tsunmi at:
+dengluffy1@gmail.com
+
+Permission is granted at the sole discretion of tsunmi and may be subject to conditions, including the payment of a license fee.
+
+7. Disclaimer of Warranty
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL TSUNMI BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+8. Limitation of Liability
+IN NO EVENT WILL TSUNMI BE LIABLE TO YOU ON ANY LEGAL THEORY FOR ANY SPECIAL, INCIDENTAL, CONSEQUENTIAL, PUNITIVE OR EXEMPLARY DAMAGES ARISING OUT OF THIS LICENSE OR THE USE OF THE SOFTWARE, EVEN IF TSUNMI HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
+
+9. Termination
+This License and all rights granted hereunder terminate automatically upon any material breach by You. Upon termination, You must cease all use of the Software and destroy all copies in your possession or control.
+
+10. Miscellaneous
+This License constitutes the entire agreement between the parties concerning the Software. If any provision of this License is held to be unenforceable, the remaining provisions remain in full force and effect.
+
+For organisation licensing, educational permissions, non‑profit special licenses, commercial inquiries or derivative distribution approval, contact: dengluffy1@gmail.com
