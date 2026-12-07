@@ -72,7 +72,7 @@ jobs:
           rc=$?
           echo "$rc" > /tmp/release.rc
           cat /tmp/release.log
-          exit 0
+          exit $rc
 
       - name: Record release failure diagnostic
         if: steps.release.outcome == 'failure'
