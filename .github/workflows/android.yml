@@ -58,6 +58,9 @@ jobs:
             npx cap add android
           fi
 
+      - name: Patch Android metadata
+        run: node tools/patch-android.mjs
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
