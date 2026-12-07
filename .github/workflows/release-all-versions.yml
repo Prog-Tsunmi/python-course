@@ -74,25 +74,36 @@ jobs:
           cat /tmp/release.log
           exit $rc
 
-      - name: Record release failure diagnostic
-        if: steps.release.outcome == 'failure'
+      - name: Record release command output
+        if: always()
         run: |
           {
-            echo "# Release failure diagnostic"
+            echo "# Release command output"
             echo ""
             echo "exit_code=$(cat /tmp/release.rc 2>/dev/null || echo unknown)"
             echo ""
+            echo "## gh version"
             echo '```text'
-            cat /tmp/release.log 2>/dev/null || true
+            gh --version 2>&1 || true
+            echo '```'
+            echo ""
+            echo "## git remote"
+            echo '```text'
+            git remote -v 2>&1 || true
             echo '```'
             echo ""
             echo "## gh auth status"
             echo '```text'
             gh auth status 2>&1 || true
             echo '```'
-          } > RELEASE_DIAGNOSTIC.txt
-          git add RELEASE_DIAGNOSTIC.txt
-          git commit -m "Record release failure diagnostic [skip ci]" || true
+            echo ""
+            echo "## command log"
+            echo '```text'
+            cat /tmp/release.log 2>/dev/null || true
+            echo '```'
+          } > RELEASE_LOG.txt
+          git add RELEASE_LOG.txt
+          git commit -m "Record release command output [skip ci]" || true
           git push || true
 
       - name: Remove one-shot workflow
