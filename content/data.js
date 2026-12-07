@@ -137,7 +137,7 @@ print(list(df.columns))
 print(df.dtypes)
 print(df.head(2))
 print(df.tail(1))`,
-          out: '(4, 5)\n[\'id\', \'title\', \'price\', \'rating\', \'stock\']\nid int64\ntitle object\nprice float64\nrating float64\nstock int64\n...'
+          out: "(4, 5)\n['id', 'title', 'price', 'rating', 'stock']\nid          int64\ntitle      object\nprice     float64\nrating    float64\nstock       int64\ndtype: object\n   id      title  price  rating  stock\n0   1  Python 入门   59.0     4.8     10\n1   2       爬虫实战   45.0     4.6      0\n   id title  price  rating  stock\n3   4  算法图解    NaN     4.7      3",
         }],
         tip: '列名有空格或中文时，用 <code>df.columns = df.columns.str.strip()</code> 统一清理，能省掉很多 KeyError。'
       },
@@ -162,7 +162,7 @@ df = pd.read_csv(io.StringIO(csv))
 print(df.describe().round(2))
 print(df.info())
 print(df.isna().sum())`,
-          out: '           id  price  rating\ncount   4.00   3.00    4.00\nmean    2.50  57.67    4.75\n...\nprice 有 1 个空值'
+          out: "         id  price  rating\ncount  4.00   3.00    4.00\nmean   2.50  57.67    4.75\nstd    1.29  12.06    0.13\nmin    1.00  45.00    4.60\n25%    1.75  52.00    4.68\n50%    2.50  59.00    4.75\n75%    3.25  64.00    4.82\nmax    4.00  69.00    4.90\n<class 'pandas.core.frame.DataFrame'>\nRangeIndex: 4 entries, 0 to 3\nData columns (total 4 columns):\n #   Column  Non-Null Count  Dtype  \n---  ------  --------------  -----  \n 0   id      4 non-null      int64  \n 1   title   4 non-null      object \n 2   price   3 non-null      float64\n 3   rating  4 non-null      float64\ndtypes: float64(2), int64(1), object(1)\nmemory usage: 184.0+ bytes\nNone\nid        0\ntitle     0\nprice     1\nrating    0\ndtype: int64",
         }],
         warn: '<code>describe()</code> 默认只统计数值列。想包含类别列用 <code>describe(include="all")</code>，但类别列的 mean 没有意义，别被数字骗了。'
       },
@@ -248,7 +248,7 @@ print(df.loc[0:1, ["title", "price"]])      # 标签，含 1
 print(df.iloc[0:2, 0:2])                    # 位置，不含 2
 print(df.loc[df["price"] > 50])
 print(df.iloc[-1])`,
-          out: '0    59\n1    45\n2    69\n3    30\nName: price, dtype: int64\n...'
+          out: "0    59\n1    45\n2    69\n3    30\nName: price, dtype: int64\n  title  price\n0     A     59\n1     B     45\n2     C     69\n3     D     30\n  title  price\n0     A     59\n1     B     45\n  title  price\n0     A     59\n1     B     45\n  title  price  rating\n0     A     59     4.8\n2     C     69     4.9\ntitle       D\nprice      30\nrating    4.2\nName: 3, dtype: object",
         }],
         tip: '记住一句话：<strong>loc 认名字、iloc 认位置</strong>。混用会导致「明明写了 1:3 却多一行/少一行」。'
       },
@@ -389,7 +389,7 @@ print(vc)
 print(df["category"].value_counts(normalize=True).round(2))
 print("不同类别数：", df["category"].nunique())
 print("最常见：", vc.index[0], vc.iloc[0])`,
-          out: 'category\n吃饭    3\n学习    1\n交通    1\n娱乐    1\nName: count, dtype: int64\n...'
+          out: "category\n吃饭    3\n交通    1\n学习    1\n娱乐    1\nName: count, dtype: int64\ncategory\n吃饭    0.50\n交通    0.17\n学习    0.17\n娱乐    0.17\nName: proportion, dtype: float64\n不同类别数： 4\n最常见： 吃饭 3",
         }]
       }
     ],
@@ -595,7 +595,7 @@ print(df.groupby("category")["amount"].sum().sort_values(ascending=False))
 print(df.groupby("category")["amount"].agg(["sum", "mean", "count"]).round(1))
 print(df.groupby(["month", "category"])["amount"].sum())
 print(df.groupby("month")["amount"].sum().reset_index())`,
-          out: 'category\n吃饭    135\n娱乐     60\n交通     22\n...'
+          out: "category\n吃饭    135\n娱乐     60\n交通     22\nName: amount, dtype: int64\n          sum  mean  count\ncategory                  \n交通         22  11.0      2\n吃饭        135  45.0      3\n娱乐         60  60.0      1\nmonth  category\n1月     交通          10\n       吃饭          40\n2月     吃饭          45\n       娱乐          60\n3月     交通          12\n       吃饭          50\nName: amount, dtype: int64\n  month  amount\n0    1月      50\n1    2月     105\n2    3月      62",
         }],
         tip: '<code>agg</code> 里可以传自定义函数，比如 <code>lambda x: x.max() - x.min()</code> 算极差。'
       },
@@ -622,7 +622,7 @@ pt = df.pivot_table(
 print(pt)
 
 print(df.pivot_table(index="category", values="amount", aggfunc="mean").round(1))`,
-          out: 'category  交通  吃饭  娱乐  All\nmonth\n1月        10    40    0   50\n2月         0    45   60  105\n3月        12    50    0   62\nAll        22   135   60  217'
+          out: "category  交通   吃饭  娱乐  All\nmonth                     \n1月        10   40   0   50\n2月         0   45  60  105\n3月        12   50   0   62\nAll       22  135  60  217\n          amount\ncategory        \n交通          11.0\n吃饭          45.0\n娱乐          60.0",
         }],
         warn: '<code>pivot_table</code> 默认对重复的 (index, columns) 组合取 mean。要合计必须显式写 <code>aggfunc="sum"</code>，否则数字会莫名其妙变小。'
       }
@@ -694,7 +694,7 @@ print(pd.merge(books, ratings, on="id", how="inner"))
 print(pd.merge(books, ratings, on="id", how="left")[["id", "rating"]])
 print(pd.merge(books, ratings, on="id", how="outer").shape)
 print(pd.merge(books, ratings, on="id", how="left", indicator=True)["_merge"].value_counts())`,
-          out: '   id       title  price  rating  reviews\n0   1  Python 入门     59     4.8      120\n1   2     爬虫实战     45     4.6       80\n...'
+          out: "   id      title  price  rating  reviews\n0   1  Python 入门     59     4.8      120\n1   2       爬虫实战     45     4.6       80\n   id  rating\n0   1     4.8\n1   2     4.6\n2   3     NaN\n(4, 5)\n_merge\nboth          2\nleft_only     1\nright_only    0\nName: count, dtype: int64",
         }],
         warn: '两张表如果键名不同，用 <code>left_on="book_id", right_on="id"</code>。键的数据类型必须一致（一个是 int、一个是 str 会匹配不上）。'
       },
@@ -717,7 +717,7 @@ print(all_month.groupby("month")["amount"].sum())
 
 extra = pd.DataFrame({"note": ["A", "B"]})
 print(pd.concat([all_month, extra], axis=1))`,
-          out: '  month  amount\n0   1月      40\n1   1月      10\n2   2月      45\n3   2月      60\n...'
+          out: "  month  amount\n0    1月      40\n1    1月      10\n2    2月      45\n3    2月      60\nmonth\n1月     50\n2月    105\nName: amount, dtype: int64\n  month  amount note\n0    1月      40    A\n1    1月      10    B\n2    2月      45  NaN\n3    2月      60  NaN",
         }],
         tip: '<code>ignore_index=True</code> 会重建 0..n 的索引。不加重叠的索引在后续筛选时很容易出错。'
       }
@@ -833,7 +833,7 @@ bins = pd.cut(df["amount"], bins=[0, 20, 40, 60, 100], labels=["0-20", "20-40", 
 print(bins.value_counts().sort_index())
 
 print(df.sort_values("amount", ascending=False)[["category", "amount"]].head(3))`,
-          out: 'month\n1月     50\n2月    105\n3月     50\nName: amount, dtype: int64\n...'
+          out: "month\n1月     50\n2月    105\n3月     50\nName: amount, dtype: int64\namount\n0-20      1\n20-40     1\n40-60     3\n60-100    0\nName: count, dtype: int64\n  category  amount\n3       娱乐      60\n4       吃饭      50\n2       吃饭      45",
         }]
       }
     ],
@@ -898,7 +898,7 @@ df = pd.read_csv(io.StringIO(csv), parse_dates=["date"])
 print(df.dtypes)
 print(df["date"].dt.month)
 print(df.groupby(df["date"].dt.month)["amount"].sum())`,
-          out: 'date        datetime64[ns]\ncategory            object\namount               int64\n...'
+          out: "date        datetime64[ns]\ncategory            object\namount               int64\ndtype: object\n0    1\n1    1\n2    2\n3    2\n4    3\n5    3\nName: date, dtype: int32\ndate\n1     54\n2    208\n3    129\nName: amount, dtype: int64",
         }],
         tip: '<code>parse_dates=["date"]</code> 之后可以用 <code>.dt.month</code>、<code>.dt.dayofweek</code> 提取时间特征，这是时间分析的关键。'
       }
@@ -990,7 +990,7 @@ merged = pd.merge(books, ratings, on="id", how="left")
 print(merged)
 print(merged.groupby("category")["price"].mean().round(2))
 print(merged[merged["stock"] == 0][["title", "stock"]])`,
-          out: '   id       title category  price  stock  rating  reviews\n0   1  Python 入门       基础     59     10     4.8    120.0\n...'
+          out: "   id      title category  price  stock  rating  reviews\n0   1  Python 入门       基础     59     10     4.8    120.0\n1   2       爬虫实战       爬虫     45      0     4.6     80.0\n2   3       数据分析       数据     69      5     4.9    200.0\n3   4       算法图解       基础     30      3     NaN      NaN\ncategory\n基础    44.5\n数据    69.0\n爬虫    45.0\nName: price, dtype: float64\n  title  stock\n1  爬虫实战      0",
         }],
         tip: '写报告时把「发现」和「建议」分开：发现是数据说了什么，建议是你要谁做什么。混在一起读者分不清哪个是事实。'
       }

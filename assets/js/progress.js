@@ -36,8 +36,25 @@ function read() {
     p.done = isPlainObject(p.done) ? p.done : {};
     p.task = isPlainObject(p.task) ? p.task : {};
     p.drafts = isPlainObject(p.drafts) ? p.drafts : {};
-    p.notes = isPlainObject(p.notes) ? p.notes : {};
-    p.wrong = isPlainObject(p.wrong) ? p.wrong : {};
+    // 笔记和错题条目也可能是手改坏的数据，逐条保留合法项，避免页面渲染时崩掉
+    const notes = {};
+    Object.keys(isPlainObject(p.notes) ? p.notes : {}).forEach(id => {
+      if (typeof p.notes[id] === 'string') notes[id] = p.notes[id];
+    });
+    p.notes = notes;
+    const wrong = {};
+    Object.keys(isPlainObject(p.wrong) ? p.wrong : {}).forEach(id => {
+      const w = p.wrong[id];
+      if (!isPlainObject(w)) return;
+      wrong[id] = {
+        count: Math.max(1, Number(w.count) || 1),
+        lastAt: Number(w.lastAt) || 0,
+        message: String(w.message || '').slice(0, 500),
+        resolved: !!w.resolved,
+        resolvedAt: Number(w.resolvedAt) || undefined
+      };
+    });
+    p.wrong = wrong;
     p.exams = isPlainObject(p.exams) ? p.exams : {};
     p.activity = isPlainObject(p.activity) ? p.activity : {};
     p.free = !!p.free;
@@ -171,7 +188,7 @@ export const progress = {
   wrongEntry(taskId) { return isPlainObject(state.wrong[taskId]) ? state.wrong[taskId] : null; },
   wrongList(includeResolved = false) {
     return Object.keys(state.wrong)
-      .filter(id => includeResolved || !state.wrong[id].resolved)
+      .filter(id => isPlainObject(state.wrong[id]) && (includeResolved || !state.wrong[id].resolved))
       .map(id => ({ id, ...state.wrong[id] }))
       .sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
   },
@@ -273,12 +290,20 @@ export const progress = {
         const b = isPlainObject(incoming.wrong[id]) ? incoming.wrong[id] : null;
         if (!b) return;
         if (!a) { mergedWrong[id] = b; return; }
+        const aLast = Number(a.lastAt) || 0;
+        const bLast = Number(b.lastAt) || 0;
+        const aResolvedAt = a.resolved ? (Number(a.resolvedAt) || aLast || 0) : 0;
+        const bResolvedAt = b.resolved ? (Number(b.resolvedAt) || bLast || 0) : 0;
+        // 只有「最近一次事件是解决」时才算已解决：避免旧备份把本机已解决的题重新变成待解决
+        const latestResolvedAt = Math.max(aResolvedAt, bResolvedAt);
+        const latestFailureAt = Math.max(a.resolved ? 0 : aLast, b.resolved ? 0 : bLast);
+        const resolved = latestResolvedAt > 0 && latestResolvedAt >= latestFailureAt;
         mergedWrong[id] = {
           count: Math.max(Number(a.count) || 0, Number(b.count) || 0),
-          lastAt: Math.max(Number(a.lastAt) || 0, Number(b.lastAt) || 0),
-          message: b.message || a.message || '',
-          resolved: !!(a.resolved && b.resolved),
-          resolvedAt: Math.max(Number(a.resolvedAt) || 0, Number(b.resolvedAt) || 0) || undefined
+          lastAt: Math.max(aLast, bLast),
+          message: (bLast >= aLast ? b.message : a.message) || b.message || a.message || '',
+          resolved,
+          resolvedAt: resolved ? latestResolvedAt : undefined
         };
       });
       const mergedExams = { ...state.exams };

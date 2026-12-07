@@ -83,6 +83,8 @@ def main():
         check('考试单题判分', '已通过' in q.locator('[data-exam-state]').inner_text())
         page.locator('[data-act="submit-exam"]').click(); page.wait_for_timeout(400)
         check('考试交卷记录', page.locator('.exam-result').count() == 1)
+        page.locator('[data-act="restart-exam"]').click(); page.wait_for_timeout(500)
+        check('交卷后可再考一次', page.locator('[data-act="start-exam"]').count() == 1)
 
         # 导出导入 v2（同一上下文导出，另一个上下文导入）
         page.goto(BASE + '/#/about', wait_until='load'); page.wait_for_timeout(300)

@@ -297,6 +297,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)-7s | %(name)s | %(message)s",
     datefmt="%H:%M:%S",
+    force=True,
 )
 
 log = logging.getLogger("ledger")
@@ -321,7 +322,7 @@ log.critical("数据损坏")
           cap: 'exception 与参数化消息', run: true,
           code: String.raw`import logging
 
-logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s", force=True)
 log = logging.getLogger("demo")
 
 try:
@@ -332,7 +333,7 @@ except ZeroDivisionError:
 # 推荐用参数化写法，而不是 f-string
 order_id = 1024
 log.info("订单 %s 处理完成，金额 %.2f 元", order_id, 59.9)`,
-          out: 'ERROR: 计算出错，已跳过该条记录\nTraceback (most recent call last):\n  ...\nZeroDivisionError: division by zero\nINFO: 订单 1024 处理完成，金额 59.90 元'
+          out: "ERROR: 计算出错，已跳过该条记录\nTraceback (most recent call last):\n  File \"<你的代码>\", line 7, in <module>\nZeroDivisionError: division by zero\nINFO: 订单 1024 处理完成，金额 59.90 元",
         }],
         warn: '不要在热循环里用 f-string 打 DEBUG 日志：即使级别不输出，字符串也已经拼好了，白白浪费性能。用 <code>log.debug("x=%s", x)</code> 的惰性写法。'
       },

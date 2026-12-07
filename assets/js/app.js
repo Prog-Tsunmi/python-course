@@ -139,6 +139,10 @@ const PROGRESS_FILE_VERSION = 2;
 
 function pad2(n) { return String(n).padStart(2, '0'); }
 
+function safeDecode(s) {
+  try { return decodeURIComponent(s); } catch (e) { return s; }
+}
+
 function chapterDoneInSnapshot(ch, snap) {
   const tasks = chapterTasks(ch);
   return tasks.length
@@ -186,7 +190,8 @@ function parseProgressFile(text) {
   const root = obj.progress && typeof obj.progress === 'object' ? obj.progress : obj;
   const version = Number(obj.v != null ? obj.v : root.v);
   if (version !== 1 && version !== PROGRESS_FILE_VERSION) throw new Error('进度文件版本不支持（需要 v1 或 v2）');
-  const hasData = [root.done, root.task, root.drafts, root.notes].some(o => o && typeof o === 'object' && Object.keys(o).length);
+  const hasData = [root.done, root.task, root.drafts, root.notes, root.wrong, root.exams, root.activity]
+    .some(o => o && typeof o === 'object' && Object.keys(o).length);
   if (!hasData) throw new Error('文件里没有可识别的学习进度');
 
   const chapterIds = new Set(chapters.map(c => c.id));
@@ -1004,7 +1009,8 @@ async function judgeTask(wrap) {
   const { task, chapter } = data;
   const ta = wrap.querySelector('.ed-area');
   const code = ta.value;
-  if (wrap.dataset.demo !== '1') progress.setDraft(task.id, code);
+  const isDemo = wrap.dataset.demo === '1';
+  if (!isDemo) progress.setDraft(task.id, code);
 
   const judgeBtn = wrap.querySelector('[data-act="judge-task"]');
   const runBtn = wrap.querySelector('[data-act="run-task"]');
@@ -1018,8 +1024,7 @@ async function judgeTask(wrap) {
       if (res.status === 'error') {
         setOut(wrap, `<span class="o-label">运行出错</span>${esc(composeError(res))}`, 'err');
         markTaskUI(wrap, task, false, '运行出错');
-        progress.markWrong(task.id, composeError(res));
-        progress.recordActivity('fail');
+        if (!isDemo) { progress.markWrong(task.id, composeError(res)); progress.recordActivity('fail'); }
         return;
       }
       const actual = normalizeOutput(res.output);
@@ -1031,8 +1036,7 @@ async function judgeTask(wrap) {
         const msg = `期望输出：\n${expect || '(空输出)'}\n\n你的输出：\n${actual || '(空输出)'}`;
         setOut(wrap, `<span class="o-label">✗ 还没通过</span>${esc(msg)}`, 'err');
         markTaskUI(wrap, task, false, '输出不一致');
-        progress.markWrong(task.id, msg);
-        progress.recordActivity('fail');
+        if (!isDemo) { progress.markWrong(task.id, msg); progress.recordActivity('fail'); }
       }
     } else {
       const res = await execute(code, {
@@ -1046,14 +1050,12 @@ async function judgeTask(wrap) {
       } else if (res.status === 'error') {
         setOut(wrap, `<span class="o-label">运行出错</span>${esc(composeError(res))}`, 'err');
         markTaskUI(wrap, task, false, '运行出错');
-        progress.markWrong(task.id, composeError(res));
-        progress.recordActivity('fail');
+        if (!isDemo) { progress.markWrong(task.id, composeError(res)); progress.recordActivity('fail'); }
       } else {
         const msg = (humanizeJudge(res.message) || '结果不符合题目要求') + (res.output ? '\n\n你的输出：\n' + res.output : '');
         setOut(wrap, `<span class="o-label">✗ 还没通过</span>${esc(msg)}`, 'err');
         markTaskUI(wrap, task, false, '未通过');
-        progress.markWrong(task.id, msg);
-        progress.recordActivity('fail');
+        if (!isDemo) { progress.markWrong(task.id, msg); progress.recordActivity('fail'); }
       }
     }
   } catch (e) {
@@ -1109,7 +1111,7 @@ async function runTaskOnly(wrap) {
   setOut(wrap, `<span class="o-label">运行中</span>${pyStatusText()}`, '');
   try {
     const res = await execute(ta.value, { packages: packagesOf(data.task, data.chapter) });
-    progress.recordActivity('run');
+    if (wrap.dataset.demo !== '1') progress.recordActivity('run');
     if (res.status === 'error') {
       setOut(wrap, `<span class="o-label">运行出错</span>${esc(composeError(res))}`, 'err');
     } else {
@@ -1224,7 +1226,15 @@ function bindCommonEvents() {
   });
   document.querySelectorAll('[data-act="start-exam"]').forEach(btn => { btn.onclick = startExam; });
   document.querySelectorAll('[data-act="submit-exam"]').forEach(btn => { btn.onclick = () => submitExam(false); });
-  document.querySelectorAll('[data-act="restart-exam"]').forEach(btn => { btn.onclick = () => { const def = examSession && examSession.def; if (def) location.hash = '#/exam/' + def.id; }; });
+  document.querySelectorAll('[data-act="restart-exam"]').forEach(btn => {
+    btn.onclick = () => {
+      const def = examSession && examSession.def;
+      if (!def) return;
+      location.hash = '#/exam/' + def.id;
+      // 同 hash 不会触发 hashchange（例如刚交卷后点「再考一次」），显式重渲染一次
+      route(true);
+    };
+  });
   document.querySelectorAll('[data-act="delete-note"]').forEach(btn => {
     btn.onclick = () => {
       const id = btn.dataset.ch;
@@ -1786,6 +1796,11 @@ function startExam() {
     <div class="exam-submit-bar"><span>可以逐题提交，也可以最后统一交卷；未提交的题按 0 分计。</span><button class="btn btn-primary" data-act="submit-exam">交卷并查看成绩 →</button></div>`;
   bindEditorEvents();
   bindCommonEvents();
+  // 考试题刚渲染出来时也按 starter 内容撑开编辑器
+  view.querySelectorAll('.exam-question').forEach(w => {
+    const ta = w.querySelector('.ed-area');
+    if (ta) { autoGrow(ta); syncEditorChrome(w, ta); }
+  });
   tickExam();
   examSession.timer = setInterval(tickExam, 1000);
   window.scrollTo({ top: 0 });
@@ -1844,6 +1859,8 @@ async function judgeExamTask(wrap) {
     judgeBtn.disabled = false;
     if (runBtn) runBtn.disabled = false;
   }
+  // 判题期间可能已经交卷或离开考试页，此时 examSession 已失效，不能再写它的 answers
+  if (!examSession || examSession.submitted) return;
   examSession.answers[data.task.id] = result;
   if (result.passed) {
     progress.clearWrong(data.task.id);
@@ -1886,6 +1903,8 @@ function submitExam(auto = false) {
   const body = view.querySelector('#exam-body');
   body.insertAdjacentHTML('afterbegin', result);
   document.querySelectorAll('[data-act="submit-exam"]').forEach(el => { el.remove(); });
+  // 结果里的「再考一次」是交卷后才插入的，需要重新绑定事件
+  bindCommonEvents();
   body.querySelector('.exam-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -1903,7 +1922,7 @@ function route(force) {
   if (hash.startsWith('#/lesson/')) {
     const raw = hash.replace('#/lesson/', '');
     const [rawId, query] = raw.split('?');
-    const id = decodeURIComponent(rawId);
+    const id = safeDecode(rawId);
     const ch = chapterById(id);
     if (!ch) {
       history.replaceState(null, '', '#/');
@@ -1937,7 +1956,7 @@ function route(force) {
   if (hash === '#/notes') { renderNotes(); window.scrollTo({ top: 0 }); return; }
   if (hash === '#/exams') { renderExams(); window.scrollTo({ top: 0 }); return; }
   if (hash.startsWith('#/exam/')) {
-    const def = examById(decodeURIComponent(hash.replace('#/exam/', '').split('?')[0]));
+    const def = examById(safeDecode(hash.replace('#/exam/', '').split('?')[0]));
     if (!def) {
       history.replaceState(null, '', '#/exams');
       renderExams();
@@ -1956,13 +1975,13 @@ function route(force) {
   if (hash.startsWith('#catalog')) {
     const same = view.querySelector('#catalog');
     if (!same) renderHome();
-    const el = document.querySelector(hash);
+    const el = document.getElementById(hash.slice(1));
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
   }
   renderHome();
   if (force) {
-    const el = document.querySelector('#catalog');
+    const el = document.getElementById('catalog');
     if (el && hash.startsWith('#catalog')) el.scrollIntoView({ block: 'start' });
   }
 }
