@@ -6,7 +6,7 @@ const out = resolve(root, 'www');
 
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
-for (const name of ['index.html', 'assets', 'content']) {
+for (const name of ['index.html', 'assets', 'content', 'LICENSE']) {
   await cp(resolve(root, name), resolve(out, name), { recursive: true });
 }
 console.log(`mobile web assets ready: ${out}`);
