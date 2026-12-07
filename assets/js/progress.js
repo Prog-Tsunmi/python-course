@@ -1,11 +1,30 @@
-// 学习进度存取：只依赖 localStorage，键名固定，刷新/重开浏览器都不丢
+// 学习进度存取：只依赖 localStorage，键名固定，刷新/重开浏览器都不丢。
+// v2 在 v1 的完成状态/草稿之上，增加了笔记、错题本、考试记录和学习活动。
 const KEY = 'pycourse.progress.v1';
+const VERSION = 2;
 
 function blank() {
-  return { v: 1, done: {}, task: {}, drafts: {}, last: null, free: false, updated: 0 };
+  return {
+    v: VERSION,
+    done: {},
+    task: {},
+    drafts: {},
+    last: null,
+    free: false,
+    mode: 'guided',
+    notes: {},
+    wrong: {},
+    exams: {},
+    activity: {},
+    updated: 0
+  };
 }
 
 function isPlainObject(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+
+function dateKey(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 function read() {
   try {
@@ -17,8 +36,17 @@ function read() {
     p.done = isPlainObject(p.done) ? p.done : {};
     p.task = isPlainObject(p.task) ? p.task : {};
     p.drafts = isPlainObject(p.drafts) ? p.drafts : {};
+    p.notes = isPlainObject(p.notes) ? p.notes : {};
+    p.wrong = isPlainObject(p.wrong) ? p.wrong : {};
+    p.exams = isPlainObject(p.exams) ? p.exams : {};
+    p.activity = isPlainObject(p.activity) ? p.activity : {};
     p.free = !!p.free;
     if (typeof p.last !== 'string') p.last = null;
+    if (p.mode !== 'free' && p.mode !== 'review' && p.mode !== 'guided') {
+      p.mode = p.free ? 'free' : 'guided';
+    }
+    p.free = p.mode !== 'guided';
+    p.v = VERSION;
     return p;
   } catch (e) {
     console.warn('读取学习进度失败，已重置：', e);
@@ -44,7 +72,7 @@ function persist() {
   write();
 }
 
-// 输入代码时逐字写 localStorage 会卡；内存里立刻更新，落盘合并成一次，并在关页/切后台时强制写完
+// 输入代码/笔记时逐字写 localStorage 会卡；内存里立刻更新，落盘合并成一次，并在关页/切后台时强制写完
 function schedulePersist() {
   state.updated = Date.now();
   clearTimeout(saveTimer);
@@ -66,13 +94,25 @@ if (typeof window !== 'undefined') {
   });
 }
 
+function clone(v) { return JSON.parse(JSON.stringify(v)); }
+
+function normalizeMode(mode) {
+  return mode === 'free' || mode === 'review' ? mode : 'guided';
+}
+
 export const progress = {
   all() { return state; },
   last() { return state.last; },
   setLast(id) { state.last = id; persist(); },
 
-  isFree() { return state.free; },
-  setFree(v) { state.free = !!v; persist(); },
+  mode() { return normalizeMode(state.mode); },
+  setMode(mode) {
+    state.mode = normalizeMode(mode);
+    state.free = state.mode !== 'guided';
+    persist();
+  },
+  isFree() { return this.mode() !== 'guided'; },
+  setFree(v) { this.setMode(v ? 'free' : 'guided'); },
 
   taskDone(id) { return !!state.task[id]; },
   markTask(id, ok = true) {
@@ -95,33 +135,189 @@ export const progress = {
     schedulePersist();
   },
 
-  snapshot() {
-    return JSON.parse(JSON.stringify(state));
+  /* ---------- 笔记 ---------- */
+  getNote(id) { return state.notes[id] || ''; },
+  setNote(id, text) {
+    if (typeof text === 'string' && text.trim()) state.notes[id] = text;
+    else delete state.notes[id];
+    schedulePersist();
+  },
+  notesCount() { return Object.values(state.notes).filter(t => typeof t === 'string' && t.trim()).length; },
+  noteList() {
+    return Object.keys(state.notes)
+      .filter(id => typeof state.notes[id] === 'string' && state.notes[id].trim())
+      .map(id => ({ id, text: state.notes[id] }));
   },
 
+  /* ---------- 错题本 ---------- */
+  markWrong(taskId, message = '') {
+    const old = isPlainObject(state.wrong[taskId]) ? state.wrong[taskId] : {};
+    state.wrong[taskId] = {
+      count: (Number(old.count) || 0) + 1,
+      lastAt: Date.now(),
+      message: String(message || '').slice(0, 500),
+      resolved: false
+    };
+    persist();
+  },
+  clearWrong(taskId) {
+    const old = state.wrong[taskId];
+    if (!old) return;
+    if (!old.resolved) {
+      state.wrong[taskId] = { ...old, resolved: true, resolvedAt: Date.now() };
+      persist();
+    }
+  },
+  wrongEntry(taskId) { return isPlainObject(state.wrong[taskId]) ? state.wrong[taskId] : null; },
+  wrongList(includeResolved = false) {
+    return Object.keys(state.wrong)
+      .filter(id => includeResolved || !state.wrong[id].resolved)
+      .map(id => ({ id, ...state.wrong[id] }))
+      .sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
+  },
+  wrongCount() { return this.wrongList().length; },
+
+  /* ---------- 考试 ---------- */
+  exam(id) { return isPlainObject(state.exams[id]) ? state.exams[id] : null; },
+  recordExam(id, result) {
+    const old = isPlainObject(state.exams[id]) ? state.exams[id] : null;
+    const score = Number(result.score) || 0;
+    const total = Number(result.total) || 0;
+    const passed = !!result.passed;
+    const best = old ? Math.max(Number(old.best) || 0, score) : score;
+    state.exams[id] = {
+      best,
+      bestTotal: total,
+      passed: passed || !!(old && old.passed),
+      at: Date.now(),
+      attempts: (Number(old && old.attempts) || 0) + 1,
+      lastScore: score,
+      lastTotal: total
+    };
+    persist();
+    return state.exams[id];
+  },
+
+  /* ---------- 学习活动 ---------- */
+  today() { return dateKey(); },
+  recordActivity(kind = 'run') {
+    const key = dateKey();
+    const day = isPlainObject(state.activity[key]) ? state.activity[key] : { runs: 0, passes: 0, fails: 0 };
+    if (kind === 'pass') day.passes = (Number(day.passes) || 0) + 1;
+    else if (kind === 'fail') day.fails = (Number(day.fails) || 0) + 1;
+    else day.runs = (Number(day.runs) || 0) + 1;
+    state.activity[key] = day;
+    schedulePersist();
+  },
+  activitySeries(days = 7) {
+    const out = [];
+    const now = new Date();
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const key = dateKey(d);
+      const v = state.activity[key] || {};
+      out.push({
+        key,
+        label: `${d.getMonth() + 1}/${d.getDate()}`,
+        runs: Number(v.runs) || 0,
+        passes: Number(v.passes) || 0,
+        fails: Number(v.fails) || 0,
+        total: (Number(v.runs) || 0) + (Number(v.passes) || 0) + (Number(v.fails) || 0)
+      });
+    }
+    return out;
+  },
+  streak() {
+    let n = 0;
+    const now = new Date();
+    for (let i = 0; i < 400; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const v = state.activity[dateKey(d)];
+      if (v && ((Number(v.runs) || 0) + (Number(v.passes) || 0) + (Number(v.fails) || 0)) > 0) n++;
+      else if (i === 0) continue; // 今天还没学，不打断昨天的连续记录
+      else break;
+    }
+    return n;
+  },
+
+  snapshot() { return clone(state); },
+
   // 把外部导入的数据写回本地；mode=merge 取并集，overwrite 整体替换
-  applySnapshot(snap, { mode = 'merge', includeDrafts = true } = {}) {
+  applySnapshot(snap, { mode = 'merge', includeDrafts = true, includeNotes = true } = {}) {
     const prev = this.snapshot();
     const incoming = {
-      v: 1,
+      v: VERSION,
+      mode: normalizeMode(snap.mode || (snap.free ? 'free' : 'guided')),
       done: { ...(snap.done || {}) },
       task: { ...(snap.task || {}) },
       drafts: { ...(snap.drafts || {}) },
+      notes: { ...(snap.notes || {}) },
+      wrong: { ...(snap.wrong || {}) },
+      exams: { ...(snap.exams || {}) },
+      activity: { ...(snap.activity || {}) },
       last: snap.last || null,
-      free: !!snap.free,
       updated: Date.now()
     };
+    incoming.free = incoming.mode !== 'guided';
+
     if (mode === 'overwrite') {
       state = {
         ...incoming,
-        drafts: includeDrafts ? incoming.drafts : prev.drafts
+        drafts: includeDrafts ? incoming.drafts : prev.drafts,
+        notes: includeNotes ? incoming.notes : prev.notes
       };
     } else {
+      const mergedWrong = { ...state.wrong };
+      Object.keys(incoming.wrong).forEach(id => {
+        const a = isPlainObject(mergedWrong[id]) ? mergedWrong[id] : null;
+        const b = isPlainObject(incoming.wrong[id]) ? incoming.wrong[id] : null;
+        if (!b) return;
+        if (!a) { mergedWrong[id] = b; return; }
+        mergedWrong[id] = {
+          count: Math.max(Number(a.count) || 0, Number(b.count) || 0),
+          lastAt: Math.max(Number(a.lastAt) || 0, Number(b.lastAt) || 0),
+          message: b.message || a.message || '',
+          resolved: !!(a.resolved && b.resolved),
+          resolvedAt: Math.max(Number(a.resolvedAt) || 0, Number(b.resolvedAt) || 0) || undefined
+        };
+      });
+      const mergedExams = { ...state.exams };
+      Object.keys(incoming.exams).forEach(id => {
+        const a = isPlainObject(mergedExams[id]) ? mergedExams[id] : null;
+        const b = isPlainObject(incoming.exams[id]) ? incoming.exams[id] : null;
+        if (!b) return;
+        if (!a) { mergedExams[id] = b; return; }
+        mergedExams[id] = {
+          best: Math.max(Number(a.best) || 0, Number(b.best) || 0),
+          bestTotal: Number(b.bestTotal) || Number(a.bestTotal) || 0,
+          passed: !!(a.passed || b.passed),
+          at: Math.max(Number(a.at) || 0, Number(b.at) || 0),
+          attempts: Math.max(Number(a.attempts) || 0, Number(b.attempts) || 0),
+          lastScore: Number(b.lastScore) || Number(a.lastScore) || 0,
+          lastTotal: Number(b.lastTotal) || Number(a.lastTotal) || 0
+        };
+      });
+      const mergedActivity = { ...state.activity };
+      Object.keys(incoming.activity).forEach(key => {
+        const a = isPlainObject(mergedActivity[key]) ? mergedActivity[key] : { runs: 0, passes: 0, fails: 0 };
+        const b = isPlainObject(incoming.activity[key]) ? incoming.activity[key] : {};
+        mergedActivity[key] = {
+          runs: Math.max(Number(a.runs) || 0, Number(b.runs) || 0),
+          passes: Math.max(Number(a.passes) || 0, Number(b.passes) || 0),
+          fails: Math.max(Number(a.fails) || 0, Number(b.fails) || 0)
+        };
+      });
       state = {
         ...state,
+        mode: incoming.mode,
+        free: incoming.free,
         done: { ...state.done, ...incoming.done },
         task: { ...state.task, ...incoming.task },
         drafts: includeDrafts ? { ...state.drafts, ...incoming.drafts } : state.drafts,
+        notes: includeNotes ? { ...state.notes, ...incoming.notes } : state.notes,
+        wrong: mergedWrong,
+        exams: mergedExams,
+        activity: mergedActivity,
         last: incoming.last || state.last,
         updated: Date.now()
       };

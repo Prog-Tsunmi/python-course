@@ -20,10 +20,11 @@ python-course/
 │       ├── app.js              # 路由、首页、章节页渲染、判题、解锁、交互（ES module 入口）
 │       ├── pyRunner.js         # 主线程侧：Worker 生命周期、超时、串行队列、对外 API
 │       ├── pyWorker.js         # Web Worker 内：加载 Pyodide、执行代码与判题 harness
-│       ├── progress.js         # localStorage 进度层（完成、草稿、解锁、重置、快照导入）
+│       ├── progress.js         # localStorage 进度层 v2（完成、草稿、笔记、错题、考试、活动、快照导入）
 │       └── highlight.js        # 自包含 Python 语法高亮（无第三方依赖）
 ├── content/
 │   ├── curriculum.js           # 总装：合并五个板块、扁平顺序、_sid 注入、查询函数
+│   ├── exams.js                # 6 张考试卷：5 个板块单元考 + 1 个结业综合考试（引用已有题目）
 │   ├── basic.js                # Python 基础（14 节）
 │   ├── advanced.js             # Python 进阶（13 节）
 │   ├── engineering.js          # 工程化与发布（6 节）
@@ -33,6 +34,8 @@ python-course/
 │   ├── dump-tasks.mjs          # 把全部题目导出成 /tmp/tasks.json
 │   ├── validate.py             # 用本机 Python 跑「参考答案 + 判题脚本」，确认每题必过
 │   ├── browser-test.py         # Playwright 端到端测试（首页/判题/解锁/刷新/草稿）
+│   ├── check-exams.mjs         # 代码匹配测试：考试题引用、板块归属、结业覆盖
+│   ├── feature-test.py         # 新功能端到端测试（模式/笔记/错题/统计/复习卡/考试/导入导出）
 │   ├── dump-blocks.mjs         # 把可运行的示例代码块导出成 /tmp/blocks.json
 │   └── run-blocks.py           # 批量执行全部示例代码块
 ├── package.json                # 只为了让 Node 把 content/*.js 当 ES module，站点本身不依赖 Node
@@ -81,31 +84,61 @@ npx serve .          # 或 npx http-server -p 8000
 ### 路由
 
 - `#/` 首页；`#/lesson/<chapterId>` 章节页；`#catalog-<tag>` 首页板块锚点。
+- `#/stats` 学习统计；`#/wrong` 错题本；`#/notes` 我的笔记；`#/exams` 考试中心；`#/exam/<examId>` 单场考试。
+- `#/lesson/<id>?task=<taskId>` 会聚焦指定错题；`?focus=notes` 会滚到本节笔记区。
 - 章节顺序由 `content/curriculum.js` 决定（基础 → 进阶 → 工程化 → 爬虫 → 数据分析）。
 
-### 闯关与解锁
+### 学习模式、闯关与解锁
 
 - 一节的所有练习都通过（`task` 全部标记 done）→ 该节完成；无练习的章节用「标记本节已完成」。
-- 解锁规则：**前一节已完成**才解锁；或点「解锁全部章节（自由浏览）」进入 `free` 模式。
-- 进度键：`localStorage['pycourse.progress.v1']`，结构：
+- 三种学习模式，状态持久化在 `mode` 字段：
+  - **闯关版 `guided`**：前一节完成后才解锁下一节，适合从零系统学；
+  - **自由版 `free`**：全部章节解锁，练习仍照常判题，适合查漏补缺；
+  - **复习版 `review`**：全部章节解锁，页面会突出复习卡与笔记入口，适合作考前快速回顾。
+- 兼容旧字段 `free`：`free=true` 等价于自由版，旧进度文件仍可读取。
+- 进度键：`localStorage['pycourse.progress.v1']`，v2 结构：
 
 ```json
-{ "v": 1, "done": {"basic00": true}, "task": {"basic01-t1": true},
-  "drafts": {"basic01-t2": "print(...)"}, "last": "basic01", "free": false, "updated": 0 }
+{
+  "v": 2, "mode": "guided", "free": false, "last": "basic01",
+  "done": {"basic00": true}, "task": {"basic01-t1": true},
+  "drafts": {"basic01-t2": "print(...)"},
+  "notes": {"basic01": "我的理解……"},
+  "wrong": {"basic01-t2": {"count": 1, "lastAt": 0, "message": "…", "resolved": false}},
+  "exams": {"unit-basic": {"best": 3, "bestTotal": 4, "passed": true, "attempts": 1}},
+  "activity": {"2026-12-07": {"runs": 1, "passes": 2, "fails": 1}},
+  "updated": 0
+}
 ```
 
-刷新后：完成状态、草稿代码、上次访问的章节都在。
+刷新后：完成状态、草稿代码、笔记、错题、考试记录、活动统计和上次访问章节都在。
+
+### 辅助教学、笔记、错题与统计
+
+- **难度标记**：自动按题量/时长标 `入门 / 进阶 / 挑战`，出现在课程卡片和章节标题栏。
+- **自动复习卡**：从每节的小标题、要点列表、提示/警告和首段提取，弹层展示；不额外维护一套手写复习资料。
+- **笔记**：每节正文底部有 textarea，输入自动保存；`#/notes` 统一查看、删除和跳回章节。
+- **错题本**：判题失败自动记录失败原因、次数和最近时间；同一道题通过后标记为已解决；`#/wrong` 可以跳回原题并聚焦。
+- **学习统计**：`#/stats` 展示通关章节、通过练习、连续天数、近 7 天正确率、五板块进度、近 7 天活动柱状图和考试记录。
 
 ### 进度备份与迁移
 
 侧栏底部、使用说明页和锁页都提供「导出进度 / 导入进度」：
 
-- **导出**：把 `localStorage` 里的进度快照打包成 `xiaobai-python-progress-YYYY-MM-DD.json`，包含完成章节、通过题目、全部代码草稿、上次访问章节与自由模式状态，并带 `app / v / exportedAt / counts` 元信息。
-- **导入**：选文件后先校验来源与版本，再显示「N 节已完成 / N 题已通过 / N 份草稿 / 导出时间」摘要和无法对应到当前课程的记录数；确认时可选：
-  - **合并**：保留本机进度，完成状态、草稿取并集（同 id 以导入文件为准）；适合两台设备各学一半。
-  - **覆盖**：用文件整体替换完成状态与自由模式，适合恢复备份；未勾选「同时导入草稿」时保留本机草稿，避免误删。
-- 导入完成后重新渲染当前页面，顶部进度、侧栏锁状态、题目状态和编辑器草稿立即生效；格式不对、来源不是本站、版本不是 v1 时只提示、不写入。
+- **导出**：把 `localStorage` 里的 v2 进度快照打包成 `xiaobai-python-progress-YYYY-MM-DD.json`，包含完成章节、通过题目、全部代码草稿、笔记、错题、考试记录、活动统计、上次访问章节与学习模式，并带 `app / v / exportedAt / counts` 元信息。
+- **导入**：选文件后先校验来源与版本（兼容 v1/v2），再显示「N 节已完成 / N 题已通过 / N 份草稿 / N 份笔记 / N 道错题 / 导出时间」摘要和无法对应到当前课程的记录数；确认时可选：
+  - **合并**：保留本机进度，完成状态、草稿、笔记、错题、考试和活动取并集（同 id 以导入文件为准）；适合两台设备各学一半。
+  - **覆盖**：用文件整体替换完成状态、笔记、错题、考试、活动与学习模式，适合恢复备份；未勾选「同时导入草稿 / 笔记」时保留本机对应数据，避免误删。
+- 导入完成后重新渲染当前页面，顶部进度、侧栏锁状态、题目状态和编辑器草稿立即生效；格式不对、来源不是本站、版本不是 v1/v2 时只提示、不写入。
 - 仍然完全离线、无账号，跨设备迁移靠这个 JSON 文件。
+
+### 单元考与结业考
+
+- `content/exams.js` 定义 6 张卷：`unit-basic / unit-advanced / unit-engineering / unit-crawler / unit-data` 五个板块单元考，以及 `final` 结业综合考试。
+- 所有 `taskIds` 只引用已有题目，不新增题库，避免考试题无法判题；`tools/check-exams.mjs` 会校验引用完整性、板块归属和结业覆盖。
+- 解锁：单元考要求对应板块全部章节通关，结业考要求全部 54 节通关；自由版 / 复习版可提前体验。
+- 考试使用独立 `examSession`：逐题提交、独立判题、独立计时、时间到自动交卷；成绩记录在 `exams`，不写普通练习进度，但错题会进入错题本。
+- 单元考和结业考均以 60% 为通过线；可以重考，保留历史最好成绩和通过状态。
 
 ### 判题协议
 
@@ -179,7 +212,13 @@ python3 tools/validate.py
 python3 -m http.server 8123 &
 python3 tools/browser-test.py
 
-# 4) 批量跑全部可运行示例代码块
+# 4) 新功能端到端测试（模式、笔记、错题、统计、复习卡、考试、导入导出）
+python3 tools/feature-test.py
+
+# 5) 考试定义与题库的代码匹配测试
+node tools/check-exams.mjs
+
+# 6) 批量跑全部可运行示例代码块
 node tools/dump-blocks.mjs
 python3 tools/run-blocks.py
 ```
@@ -187,6 +226,8 @@ python3 tools/run-blocks.py
 本次交付前的实测结果：
 
 - 117 / 117 条参考答案通过本地判题；无 starter 直接通过。
+- 6 张考试卷全部 `taskIds` 可解析，板块归属正确，结业考覆盖五个板块；`node tools/check-exams.mjs` 通过。
+- 新功能浏览器实测（`tools/feature-test.py` 19/19 通过）：三档模式切换；笔记自动保存与刷新保留；判题失败进入错题本、通过后自动解决；统计页数据；复习卡弹层；单元考逐题判分与交卷记录；v2 导出导入（含笔记/错题）正常；320px 无横向溢出。
 - 浏览器端：首页 5 个板块、54 节、117 题；章节页侧栏 15 项（14 节 + 全部目录）；
 - `basic00` 标记完成 → `basic01` 解锁 → 两题连续通过 → 章节「✓ 已通关」→ 下一节按钮可点；
 - 刷新后章节状态、题目状态、草稿代码都还在；刷新后直接访问 `basic02` 也正常；

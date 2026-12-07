@@ -1,4 +1,5 @@
 import { boards, chapters, chapterById, boardById, chapterIndex } from '../../content/curriculum.js';
+import { exams, examById } from '../../content/exams.js';
 import { highlightPython } from './highlight.js';
 import { progress } from './progress.js';
 import { execute, ensurePackages, warmup, setStatusHandler } from './pyRunner.js';
@@ -45,6 +46,13 @@ function chapterTaskDone(ch) {
   return tasks.filter(t => progress.taskDone(t.id)).length;
 }
 
+function chapterDifficulty(ch) {
+  const tasks = chapterTasks(ch);
+  if (!tasks.length) return '入门';
+  if (tasks.length >= 3 || (ch.minutes || 0) >= 45) return '挑战';
+  return '进阶';
+}
+
 function chapterPct(ch) {
   if (isChapterDone(ch)) return 100;
   const tasks = chapterTasks(ch);
@@ -59,6 +67,46 @@ function nextChapterOf(ch) {
 function prevChapterOf(ch) {
   const i = chapterIndex(ch.id);
   return i > 0 ? chapters[i - 1] : null;
+}
+
+function reviewCardsOf(ch) {
+  return (ch.sections || []).filter(sec => sec.h).map(sec => {
+    const points = [];
+    (sec.list || []).slice(0, 3).forEach(x => points.push(String(x)));
+    if (sec.tip) points.push(String(sec.tip));
+    if (sec.warn) points.push(String(sec.warn));
+    if (!points.length && sec.p && sec.p[0]) {
+      points.push(String(sec.p[0]).replace(/<[^>]+>/g, '').slice(0, 110));
+    }
+    return { title: sec.h, points: points.slice(0, 4) };
+  });
+}
+
+function examUnlocked(def) {
+  if (!def) return false;
+  if (progress.mode() !== 'guided') return true;
+  if (def.type === 'final') return chapters.every(isChapterDone);
+  const board = boardById(def.board);
+  return !!board && board.chapters.every(isChapterDone);
+}
+
+function examTaskObjects(def) {
+  if (!def) return [];
+  const wanted = new Set(def.taskIds || []);
+  const out = [];
+  chapters.forEach(ch => chapterTasks(ch).forEach(t => {
+    if (wanted.has(t.id)) out.push({ task: t, chapter: ch });
+  }));
+  return out;
+}
+
+function renderModeSwitch() {
+  const mode = progress.mode();
+  return `<div class="mode-switch" role="group" aria-label="学习版本">
+    <button class="mode-btn ${mode === 'guided' ? 'active' : ''}" data-mode="guided" title="按顺序解锁章节">闯关版</button>
+    <button class="mode-btn ${mode === 'free' ? 'active' : ''}" data-mode="free" title="全部章节可浏览，练习照常判题">自由版</button>
+    <button class="mode-btn ${mode === 'review' ? 'active' : ''}" data-mode="review" title="全部解锁，突出复习卡与笔记">复习版</button>
+  </div>`;
 }
 
 function firstUnfinished() {
@@ -87,7 +135,7 @@ function setNavActive(name) {
 /* ============================== 进度导出 / 导入 ============================== */
 
 const PROGRESS_APP_ID = 'xiaobai-python-course';
-const PROGRESS_FILE_VERSION = 1;
+const PROGRESS_FILE_VERSION = 2;
 
 function pad2(n) { return String(n).padStart(2, '0'); }
 
@@ -109,7 +157,10 @@ function exportProgress() {
     counts: {
       chapters: chapters.filter(c => chapterDoneInSnapshot(c, snap)).length,
       tasks: chapters.reduce((n, c) => n + chapterTasks(c).filter(t => snap.task[t.id]).length, 0),
-      drafts: Object.keys(snap.drafts || {}).length
+      drafts: Object.keys(snap.drafts || {}).length,
+      notes: Object.keys(snap.notes || {}).length,
+      wrong: Object.values(snap.wrong || {}).filter(w => w && !w.resolved).length,
+      exams: Object.keys(snap.exams || {}).length
     },
     progress: snap
   };
@@ -134,14 +185,20 @@ function parseProgressFile(text) {
   if (obj.app && obj.app !== PROGRESS_APP_ID) throw new Error('这不是本站导出的进度文件');
   const root = obj.progress && typeof obj.progress === 'object' ? obj.progress : obj;
   const version = Number(obj.v != null ? obj.v : root.v);
-  if (version !== PROGRESS_FILE_VERSION) throw new Error('进度文件版本不支持（需要 v1）');
-  if (!root.done && !root.task && !root.drafts) throw new Error('文件里没有可识别的学习进度');
+  if (version !== 1 && version !== PROGRESS_FILE_VERSION) throw new Error('进度文件版本不支持（需要 v1 或 v2）');
+  const hasData = [root.done, root.task, root.drafts, root.notes].some(o => o && typeof o === 'object' && Object.keys(o).length);
+  if (!hasData) throw new Error('文件里没有可识别的学习进度');
 
   const chapterIds = new Set(chapters.map(c => c.id));
   const taskIds = new Set(chapters.flatMap(c => chapterTasks(c).map(t => t.id)));
   const done = {};
   const task = {};
   const drafts = {};
+  const notes = {};
+  const wrong = {};
+  const examRecords = {};
+  const activity = {};
+  const examIds = new Set(exams.map(e => e.id));
   let ignored = 0;
 
   Object.keys(root.done || {}).forEach(id => {
@@ -154,9 +211,48 @@ function parseProgressFile(text) {
     const code = root.drafts[id];
     if (typeof code === 'string' && taskIds.has(id) && code) drafts[id] = code; else ignored++;
   });
+  Object.keys(root.notes || {}).forEach(id => {
+    const text = root.notes[id];
+    if (typeof text === 'string' && chapterIds.has(id) && text.trim()) notes[id] = text; else ignored++;
+  });
+  Object.keys(root.wrong || {}).forEach(id => {
+    const item = root.wrong[id];
+    if (!taskIds.has(id) || !item || typeof item !== 'object') { ignored++; return; }
+    const count = Math.max(1, Number(item.count) || 1);
+    wrong[id] = {
+      count,
+      lastAt: Number(item.lastAt) || 0,
+      message: String(item.message || '').slice(0, 500),
+      resolved: !!item.resolved,
+      resolvedAt: Number(item.resolvedAt) || undefined
+    };
+  });
+  Object.keys(root.exams || {}).forEach(id => {
+    const item = root.exams[id];
+    if (!examIds.has(id) || !item || typeof item !== 'object') { ignored++; return; }
+    examRecords[id] = {
+      best: Math.max(0, Number(item.best) || 0),
+      bestTotal: Math.max(0, Number(item.bestTotal) || 0),
+      passed: !!item.passed,
+      at: Number(item.at) || 0,
+      attempts: Math.max(0, Number(item.attempts) || 0),
+      lastScore: Math.max(0, Number(item.lastScore) || 0),
+      lastTotal: Math.max(0, Number(item.lastTotal) || 0)
+    };
+  });
+  Object.keys(root.activity || {}).forEach(key => {
+    const item = root.activity[key];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || !item || typeof item !== 'object') { ignored++; return; }
+    activity[key] = {
+      runs: Math.max(0, Number(item.runs) || 0),
+      passes: Math.max(0, Number(item.passes) || 0),
+      fails: Math.max(0, Number(item.fails) || 0)
+    };
+  });
 
   const last = chapterIds.has(root.last) ? root.last : null;
-  const snap = { v: PROGRESS_FILE_VERSION, done, task, drafts, last, free: !!root.free, updated: 0 };
+  const mode = root.mode === 'free' || root.mode === 'review' ? root.mode : (root.free ? 'free' : 'guided');
+  const snap = { v: PROGRESS_FILE_VERSION, done, task, drafts, notes, wrong, exams: examRecords, activity, last, mode, free: mode !== 'guided', updated: 0 };
   return {
     snap,
     ignored,
@@ -164,7 +260,10 @@ function parseProgressFile(text) {
     counts: {
       chapters: chapters.filter(c => chapterDoneInSnapshot(c, snap)).length,
       tasks: Object.keys(task).length,
-      drafts: Object.keys(drafts).length
+      drafts: Object.keys(drafts).length,
+      notes: Object.keys(notes).length,
+      wrong: Object.values(wrong).filter(w => !w.resolved).length,
+      exams: Object.keys(examRecords).length
     }
   };
 }
@@ -221,6 +320,9 @@ function openImportDialog(parsed, fileName) {
         <span><b>${counts.chapters}</b> 节已完成</span>
         <span><b>${counts.tasks}</b> 题已通过</span>
         <span><b>${counts.drafts}</b> 份草稿</span>
+        <span><b>${counts.notes || 0}</b> 份笔记</span>
+        <span><b>${counts.wrong || 0}</b> 道错题</span>
+        ${counts.exams ? `<span><b>${counts.exams}</b> 条考试记录</span>` : ''}
       </div>
       <div class="import-note">导出时间：${esc(whenText)}${ignored ? ` · 已忽略 ${ignored} 条无法对应到当前课程的记录` : ''}</div>
       <div class="import-modes">
@@ -234,6 +336,7 @@ function openImportDialog(parsed, fileName) {
         </label>
       </div>
       ${counts.drafts ? `<label class="import-drafts"><input type="checkbox" id="import-drafts" checked> 同时导入 ${counts.drafts} 份代码草稿</label>` : ''}
+      ${counts.notes ? `<label class="import-drafts"><input type="checkbox" id="import-notes" checked> 同时导入 ${counts.notes} 份章节笔记</label>` : ''}
       <p class="import-warn">导入后当前页面会立即刷新；建议先导出一次现有进度做备份。</p>
       <div class="modal-actions">
         <button class="btn btn-ghost" data-modal="cancel">取消</button>
@@ -266,8 +369,10 @@ function openImportDialog(parsed, fileName) {
   mask.querySelector('[data-modal="confirm"]').onclick = () => {
     const mode = mask.querySelector('input[name="import-mode"]:checked').value;
     const draftsBox = mask.querySelector('#import-drafts');
+    const notesBox = mask.querySelector('#import-notes');
     const includeDrafts = draftsBox ? draftsBox.checked : false;
-    progress.applySnapshot(parsed.snap, { mode, includeDrafts });
+    const includeNotes = notesBox ? notesBox.checked : true;
+    progress.applySnapshot(parsed.snap, { mode, includeDrafts, includeNotes });
     close();
     route(true);
     window.scrollTo({ top: 0 });
@@ -307,11 +412,21 @@ function renderAbout() {
           <li>做练习题：在编辑器里写代码，点 <strong>✓ 提交判题</strong>；全部通过就通关，下一节自动解锁。</li>
         </ol>
 
+        <h2>学习中心</h2>
+        <ul>
+          <li><strong>三档学习模式</strong>：首页可切闯关版 / 自由版 / 复习版。闯关版按顺序解锁；自由版和复习版解锁全部章节，适合查漏补缺与考前回顾。</li>
+          <li><strong>复习卡</strong>：章节标题栏的「🧠 复习卡」会自动整理本节的小标题、要点、提示和警告，点开即可快速过一遍。</li>
+          <li><strong>笔记</strong>：每节正文底部都能写笔记，自动保存；在「笔记」页统一查看、删除和跳回原章节。</li>
+          <li><strong>错题本</strong>：判题失败会自动收进错题本，记录失败原因与次数；同一道题通过后自动标记为已解决。</li>
+          <li><strong>学习统计</strong>：查看通关章节、通过练习、连续学习天数、近 7 天正确率和活动柱状图。</li>
+          <li><strong>单元考 + 结业考</strong>：板块全部通关后解锁单元考，全部 54 节通关后解锁结业考；60% 通过，考试错题也会进入错题本。</li>
+        </ul>
+
         <h2>判题与解锁规则</h2>
         <ul>
           <li>判题有两种：<strong>比对输出</strong>（你打印的内容要和期望完全一致）和<strong>跑隐藏断言</strong>（用你的变量/函数去验证结果）。</li>
           <li>一节的所有题都「✓ 已通过」才算通关；没有练习的章节（如第 0 节）读完后点「标记本节已完成」即可。</li>
-          <li>只有前一节通关，下一节才解锁。想随便翻，可以点侧栏的「解锁全部章节（自由浏览）」，随时能切回闯关模式。</li>
+          <li>闯关版中只有前一节通关，下一节才解锁；想随便翻，可以在首页或侧栏切到自由版/复习版，随时切回闯关版。</li>
           <li>卡住时先点「💡 提示」，再不行点「👀 参考答案」，看懂后自己重写一遍。</li>
         </ul>
 
@@ -324,15 +439,15 @@ function renderAbout() {
 
         <h2>进度存在哪儿</h2>
         <ul>
-          <li>存在浏览器 <code>localStorage</code> 的 <code>pycourse.progress.v1</code> 里：完成状态、草稿、上次访问的章节。</li>
+          <li>存在浏览器 <code>localStorage</code> 的 <code>pycourse.progress.v1</code> 里：完成状态、草稿、笔记、错题、考试记录、学习活动、上次访问章节与学习模式。</li>
           <li>换浏览器、清缓存、换设备都会丢；这是纯静态站的取舍（没有账号系统）。</li>
           <li>侧栏底部有「重置学习进度」，会清空所有记录。</li>
         </ul>
 
         <h2>备份与迁移</h2>
         <ul>
-          <li>侧栏底部或本页下方可以<strong>导出进度</strong>：生成一个 JSON 文件，含完成状态、每道题草稿、上次访问章节。</li>
-          <li><strong>导入进度</strong>时可以选择「合并」（保留本机进度、取并集）或「覆盖」（整体恢复备份），并决定是否带入代码草稿。</li>
+          <li>侧栏底部或本页下方可以<strong>导出进度</strong>：生成一个 v2 JSON 文件，含完成状态、每道题草稿、笔记、错题、考试记录、活动统计、上次访问章节与学习模式。</li>
+          <li><strong>导入进度</strong>时可以选择「合并」（保留本机进度、取并集）或「覆盖」（整体恢复备份），并决定是否带入代码草稿与章节笔记；旧 v1 文件也能导入。</li>
           <li>适合换电脑、换浏览器、重装系统前备份；导入完成后页面会立即刷新。</li>
         </ul>
         <div class="about-backup">
@@ -378,8 +493,11 @@ function renderHome() {
       </p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="#/lesson/${startCh.id}">${doneTasks === 0 ? '开始第一节' : '继续学习'} →</a>
-        <a class="btn" href="#catalog-basics">查看课程目录</a>
+        <a class="btn" href="#catalog-${boards[0].tag}">查看课程目录</a>
+        <a class="btn" href="#/stats">学习统计</a>
+        <a class="btn" href="#/exams">考试中心</a>
       </div>
+      <div class="hero-mode">${renderModeSwitch()}<span class="hero-mode-note">可随时切换第 1 节到全部章节的解锁方式</span></div>
       <div class="hero-stats">
         <span><b>${boards.length}</b> 个板块</span>
         <span><b>${chapters.length}</b> 节课程</span>
@@ -419,6 +537,7 @@ function renderHome() {
 
   bindEditorEvents();
   initDemoTask(demoTask);
+  bindCommonEvents();
 }
 
 function renderBoardSection(board) {
@@ -449,6 +568,7 @@ function renderChapterCard(ch) {
   const meta = done
     ? `<span class="pill pill-done">✓ 已完成</span>`
     : (unlocked ? '' : `<span class="pill pill-lock">🔒 未解锁</span>`);
+  const difficulty = chapterDifficulty(ch);
 
   return `
     <a class="chapter-card ${done ? 'is-done' : ''} ${unlocked ? '' : 'is-locked'}"
@@ -456,6 +576,7 @@ function renderChapterCard(ch) {
       <div class="cc-top">
         <span class="cc-num"><b>${ch.num}</b></span>
         ${typePill}
+        <span class="pill pill-diff">${difficulty}</span>
         <span class="cc-type">${meta}</span>
       </div>
       <h4 class="cc-title">${ch.title}</h4>
@@ -560,7 +681,9 @@ function renderLesson(ch) {
               ${tasks.length ? `<span class="pill pill-task">实战章节 · ${tasks.length} 题</span>` : `<span class="pill pill-read">概念阅读</span>`}
               <span class="pill">⏱ ${ch.minutes} 分钟</span>
               ${tasks.length ? '' : '<span class="pill">📖 无练习题</span>'}
+              <span class="pill pill-diff">${chapterDifficulty(ch)}</span>
               <span class="pill ${isChapterDone(ch) ? 'pill-done' : ''}" data-role="chapter-state">${isChapterDone(ch) ? '✓ 已通关' : '未完成'}</span>
+              <button class="btn btn-sm" data-act="review-cards" data-ch="${ch.id}">🧠 复习卡</button>
             </div>
           </div>
 
@@ -590,6 +713,15 @@ function renderLesson(ch) {
               ? `<span class="pill pill-done" style="font-size:13px;padding:7px 12px">✓ 本节已完成</span>`
               : `<button class="btn btn-primary" data-act="mark-read" data-ch="${ch.id}">标记本节已完成</button>`}
           </section>`}
+
+          <section class="notes-panel" id="notes">
+            <div class="notes-head">
+              <h2>📝 我的笔记</h2>
+              <span class="notes-count" data-note-count="${ch.id}">${progress.getNote(ch.id).length} 字符</span>
+            </div>
+            <p class="notes-hint">只保存在当前浏览器；写完后自动保存，也会跟随进度一起导出。可以记录自己的理解、易错点或补充例子。</p>
+            <textarea class="note-area" data-note-editor="${ch.id}" placeholder="这一节你记住了什么？有哪些地方还想再确认？">${esc(progress.getNote(ch.id))}</textarea>
+          </section>
 
           <nav class="lesson-footnav">
             ${prev ? `<a class="footnav-card" href="#/lesson/${prev.id}">
@@ -723,7 +855,7 @@ function renderTask(task, opts = {}) {
   // 首页示例题只是试玩，不读取正式进度，避免把示例状态当成学习记录
   const passed = opts.demo ? false : progress.taskDone(task.id);
   return `
-    <div class="task ${passed ? 'passed' : ''}" data-task="${task.id}" data-mode="${task.mode}"
+    <div class="task ${passed ? 'passed' : ''}" data-task="${task.id}" data-task-mode="${task.mode}"
       ${opts.demo ? `data-demo-task="${task.id}" data-demo="1"` : ''}>
       <div class="task-head">
         ${opts.demo ? '' : `<span class="task-idx">任务 ${opts.index || 1}</span>`}
@@ -758,6 +890,13 @@ function renderTask(task, opts = {}) {
 /* ============================== 编辑器与判题 ============================== */
 
 function bindEditorEvents() {
+  view.querySelectorAll('[data-note-editor]').forEach(ta => {
+    ta.addEventListener('input', () => {
+      progress.setNote(ta.dataset.noteEditor, ta.value);
+      const count = view.querySelector(`[data-note-count="${ta.dataset.noteEditor}"]`);
+      if (count) count.textContent = ta.value.length + ' 字符';
+    });
+  });
   view.querySelectorAll('.task').forEach(wrap => {
     const ta = wrap.querySelector('.ed-area');
     if (!ta) return;
@@ -765,7 +904,7 @@ function bindEditorEvents() {
       autoGrow(ta);
       syncEditorChrome(wrap, ta);
       // 示例题不写入正式草稿；正式题立即更新内存，落盘由 progress 合并写入，刷新/关页不丢最后输入
-      if (wrap.dataset.demo !== '1') progress.setDraft(wrap.dataset.task, ta.value);
+      if (wrap.dataset.demo !== '1' && wrap.dataset.exam !== '1') progress.setDraft(wrap.dataset.task, ta.value);
     });
     ta.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
@@ -794,7 +933,7 @@ function bindEditorEvents() {
       }
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
-        judgeTask(wrap);
+        if (wrap.dataset.exam === '1') judgeExamTask(wrap); else judgeTask(wrap);
       }
     });
   });
@@ -814,10 +953,13 @@ function syncEditorChrome(wrap, ta) {
 }
 
 function taskObjOf(wrap) {
-  const id = wrap.dataset.task;
+  return findTaskContext(wrap.dataset.task);
+}
+
+function findTaskContext(id) {
   for (const ch of chapters) {
-    const t = chapterTasks(ch).find(x => x.id === id);
-    if (t) return { task: t, chapter: ch };
+    const task = chapterTasks(ch).find(x => x.id === id);
+    if (task) return { task, chapter: ch };
   }
   return null;
 }
@@ -876,6 +1018,8 @@ async function judgeTask(wrap) {
       if (res.status === 'error') {
         setOut(wrap, `<span class="o-label">运行出错</span>${esc(composeError(res))}`, 'err');
         markTaskUI(wrap, task, false, '运行出错');
+        progress.markWrong(task.id, composeError(res));
+        progress.recordActivity('fail');
         return;
       }
       const actual = normalizeOutput(res.output);
@@ -884,8 +1028,11 @@ async function judgeTask(wrap) {
         setOut(wrap, `<span class="o-label">✓ 判分通过</span>输出与预期一致：\n${esc(actual || '(空输出)')}`, 'ok');
         onTaskPassed(wrap, task, chapter, wrap.dataset.demo === '1');
       } else {
-        setOut(wrap, `<span class="o-label">✗ 还没通过</span>期望输出：\n${esc(expect || '(空输出)')}\n\n你的输出：\n${esc(actual || '(空输出)')}`, 'err');
+        const msg = `期望输出：\n${expect || '(空输出)'}\n\n你的输出：\n${actual || '(空输出)'}`;
+        setOut(wrap, `<span class="o-label">✗ 还没通过</span>${esc(msg)}`, 'err');
         markTaskUI(wrap, task, false, '输出不一致');
+        progress.markWrong(task.id, msg);
+        progress.recordActivity('fail');
       }
     } else {
       const res = await execute(code, {
@@ -899,9 +1046,14 @@ async function judgeTask(wrap) {
       } else if (res.status === 'error') {
         setOut(wrap, `<span class="o-label">运行出错</span>${esc(composeError(res))}`, 'err');
         markTaskUI(wrap, task, false, '运行出错');
+        progress.markWrong(task.id, composeError(res));
+        progress.recordActivity('fail');
       } else {
-        setOut(wrap, `<span class="o-label">✗ 还没通过</span>${esc(humanizeJudge(res.message) || '结果不符合题目要求')}${res.output ? '\n\n你的输出：\n' + esc(res.output) : ''}`, 'err');
+        const msg = (humanizeJudge(res.message) || '结果不符合题目要求') + (res.output ? '\n\n你的输出：\n' + res.output : '');
+        setOut(wrap, `<span class="o-label">✗ 还没通过</span>${esc(msg)}`, 'err');
         markTaskUI(wrap, task, false, '未通过');
+        progress.markWrong(task.id, msg);
+        progress.recordActivity('fail');
       }
     }
   } catch (e) {
@@ -957,6 +1109,7 @@ async function runTaskOnly(wrap) {
   setOut(wrap, `<span class="o-label">运行中</span>${pyStatusText()}`, '');
   try {
     const res = await execute(ta.value, { packages: packagesOf(data.task, data.chapter) });
+    progress.recordActivity('run');
     if (res.status === 'error') {
       setOut(wrap, `<span class="o-label">运行出错</span>${esc(composeError(res))}`, 'err');
     } else {
@@ -989,6 +1142,8 @@ function onTaskPassed(wrap, task, chapter, demo) {
     return;
   }
   progress.markTask(task.id, true);
+  progress.clearWrong(task.id);
+  progress.recordActivity('pass');
   if (live) {
     markTaskUI(wrap, task, true);
     syncChapterState(chapter);
@@ -1058,6 +1213,33 @@ function syncChapterState(chapter) {
 /* ============================== 交互绑定 ============================== */
 
 function bindCommonEvents() {
+  document.querySelectorAll('.mode-btn[data-mode]').forEach(btn => {
+    btn.onclick = () => {
+      const mode = btn.dataset.mode;
+      if (mode === progress.mode()) return;
+      progress.setMode(mode);
+      toast(mode === 'guided' ? '已切到闯关版：按顺序解锁' : (mode === 'free' ? '已切到自由版：全部章节解锁' : '已切到复习版：全部章节解锁，重点看复习卡与笔记'));
+      route(true);
+    };
+  });
+  document.querySelectorAll('[data-act="start-exam"]').forEach(btn => { btn.onclick = startExam; });
+  document.querySelectorAll('[data-act="submit-exam"]').forEach(btn => { btn.onclick = () => submitExam(false); });
+  document.querySelectorAll('[data-act="restart-exam"]').forEach(btn => { btn.onclick = () => { const def = examSession && examSession.def; if (def) location.hash = '#/exam/' + def.id; }; });
+  document.querySelectorAll('[data-act="delete-note"]').forEach(btn => {
+    btn.onclick = () => {
+      const id = btn.dataset.ch;
+      if (!confirm('删除这一节的笔记？此操作不可撤销。')) return;
+      progress.setNote(id, '');
+      toast('笔记已删除');
+      route(true);
+    };
+  });
+  document.querySelectorAll('[data-act="review-cards"]').forEach(btn => {
+    btn.onclick = () => {
+      const ch = chapterById(btn.dataset.ch);
+      if (ch) openReviewDialog(ch);
+    };
+  });
   document.querySelectorAll('[data-act="free-mode"]').forEach(btn => {
     btn.onclick = () => {
       progress.setFree(!progress.isFree());
@@ -1101,6 +1283,59 @@ function bindCommonEvents() {
   });
 }
 
+function openReviewDialog(ch) {
+  const cards = reviewCardsOf(ch);
+  const mask = document.createElement('div');
+  mask.className = 'modal-mask';
+  mask.innerHTML = `
+    <div class="modal-card review-card-modal" role="dialog" aria-modal="true" aria-labelledby="review-title" tabindex="-1">
+      <div class="review-modal-head">
+        <div>
+          <div class="crumb">${esc(boardById(ch.board).name)} / ${esc(ch.num)}</div>
+          <h3 id="review-title">🧠 ${esc(ch.title)} · 复习卡</h3>
+        </div>
+        <button class="modal-x" data-modal="close" aria-label="关闭">×</button>
+      </div>
+      <p class="review-intro">按小节自动整理，适合考前快速过一遍。想补充自己的理解，往下滑到「我的笔记」。</p>
+      <div class="review-grid">
+        ${cards.length ? cards.map((c, i) => `
+          <article class="review-item">
+            <span class="review-no">${String(i + 1).padStart(2, '0')}</span>
+            <h4>${c.title}</h4>
+            ${c.points.length ? `<ul>${c.points.map(p => `<li>${p}</li>`).join('')}</ul>` : '<p class="review-empty">这一节以正文和代码示例为主，建议回看代码块。</p>'}
+          </article>`).join('') : '<p class="review-empty">这一节还没有可提炼的小节标题。</p>'}
+      </div>
+      <div class="modal-actions">
+        <button class="btn" data-modal="close">关闭</button>
+        <a class="btn btn-primary" href="#/lesson/${ch.id}" data-modal="close">回到本节</a>
+      </div>
+    </div>`;
+  document.body.appendChild(mask);
+  const previous = document.activeElement;
+  const card = mask.querySelector('.modal-card');
+  card.focus();
+  const close = () => {
+    mask.remove();
+    document.removeEventListener('keydown', onKey);
+    if (previous && previous.isConnected && previous.focus) previous.focus();
+  };
+  const onKey = (e) => {
+    if (e.key === 'Escape') { close(); return; }
+    if (e.key !== 'Tab') return;
+    const items = [...mask.querySelectorAll('button, [href]')].filter(el => !el.disabled);
+    if (!items.length) return;
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
+  document.addEventListener('keydown', onKey);
+  mask.addEventListener('click', (e) => {
+    if (e.target === mask) { close(); return; }
+    const btn = e.target.closest('[data-modal="close"]');
+    if (btn) { if (btn.tagName !== 'A') e.preventDefault(); close(); }
+  });
+}
+
 view.addEventListener('click', (e) => {
   const toc = e.target.closest('[data-toc]');
   if (toc) {
@@ -1125,7 +1360,8 @@ view.addEventListener('click', (e) => {
   const act = taskBtn.dataset.act;
   const wrap = taskBtn.closest('.task');
 
-  if (act === 'judge-task' && wrap) { judgeTask(wrap); return; }
+  if (act === 'judge-task' && wrap) { if (wrap.dataset.exam === '1') judgeExamTask(wrap); else judgeTask(wrap); return; }
+  if (act === 'judge-exam' && wrap) { judgeExamTask(wrap); return; }
   if (act === 'run-task' && wrap) { runTaskOnly(wrap); return; }
   if (act === 'toggle-hint' && wrap) {
     const d = wrap.querySelector('[data-drawer="hint"]');
@@ -1170,6 +1406,7 @@ async function runInlineCode(btn) {
   const t0 = performance.now();
   try {
     const res = await execute(item.code, { packages: item.packages || [] });
+    progress.recordActivity('run');
     const ms = Math.round(performance.now() - t0);
     if (res.status === 'error') {
       out.className = 'cb-out err';
@@ -1237,18 +1474,436 @@ function setupTocScroll() {
   }, { passive: true });
 }
 
+/* ============================== 学习中心：统计 / 错题 / 笔记 ============================== */
+
+function pctText(n, d) { return d ? Math.round((n / d) * 100) + '%' : '0%'; }
+
+function shortDate(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  if (isNaN(d)) return '—';
+  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function renderStats() {
+  setNavActive('stats');
+  document.title = '学习统计 · 小白学 Python';
+  const totalTasks = chapters.reduce((n, c) => n + chapterTasks(c).length, 0);
+  const doneTasks = chapters.reduce((n, c) => n + chapterTaskDone(c), 0);
+  const doneChapters = chapters.filter(isChapterDone).length;
+  const activity = progress.activitySeries(7);
+  const maxDay = Math.max(1, ...activity.map(d => d.total));
+  const wrong = progress.wrongCount();
+  const notes = progress.notesCount();
+  const streak = progress.streak();
+  const recent = progress.wrongList().slice(0, 4);
+  const passed = activity.reduce((n, d) => n + d.passes, 0);
+  const failed = activity.reduce((n, d) => n + d.fails, 0);
+  const accuracy = passed + failed ? Math.round((passed / (passed + failed)) * 100) : 0;
+
+  view.innerHTML = `
+    <div class="dash-shell">
+      <div class="lesson-toolbar">
+        <a class="lt-back" href="#/">← 课程目录</a>
+        <span class="lt-board">学习中心</span>
+        <span class="lt-pos">进度 · 笔记 · 考试</span>
+      </div>
+      <main class="dash-main">
+        <div class="dash-head">
+          <div>
+            <div class="crumb">学习数据</div>
+            <h1>学习统计</h1>
+            <p>所有数字都来自当前浏览器的本地记录，不上传服务器。换设备请用「导出进度」迁移。</p>
+          </div>
+          <div class="dash-actions">
+            <a class="btn btn-sm" href="#/wrong">错题本 ${wrong ? `<b>${wrong}</b>` : ''}</a>
+            <a class="btn btn-sm" href="#/notes">我的笔记 ${notes ? `<b>${notes}</b>` : ''}</a>
+            <a class="btn btn-primary btn-sm" href="#/exams">考试中心</a>
+          </div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-card"><span>已通关章节</span><b>${doneChapters}<small>/${chapters.length}</small></b><i>${pctText(doneChapters, chapters.length)}</i></div>
+          <div class="stat-card"><span>已通过练习</span><b>${doneTasks}<small>/${totalTasks}</small></b><i>${pctText(doneTasks, totalTasks)}</i></div>
+          <div class="stat-card"><span>连续学习</span><b>${streak}<small> 天</small></b><i>最近 7 天有 ${activity.filter(d => d.total).length} 天在学习</i></div>
+          <div class="stat-card"><span>近 7 天判题正确率</span><b>${accuracy}<small>%</small></b><i>${passed} 通过 / ${failed} 失败</i></div>
+        </div>
+
+        <section class="dash-card card">
+          <div class="dash-card-head"><h2>五大板块进度</h2><span>按章节通关数计算</span></div>
+          <div class="board-bars">
+            ${boards.map(b => {
+              const d = b.chapters.filter(isChapterDone).length;
+              const p = Math.round((d / b.chapters.length) * 100);
+              return `<div class="board-bar-row">
+                <div class="board-bar-label"><span>${b.name}</span><em>${d}/${b.chapters.length} 节 · ${p}%</em></div>
+                <div class="mini-track large"><i style="width:${p}%"></i></div>
+              </div>`;
+            }).join('')}
+          </div>
+        </section>
+
+        <section class="dash-card card">
+          <div class="dash-card-head"><h2>最近 7 天活动</h2><span>运行、通过、失败都计入</span></div>
+          <div class="activity-chart">
+            ${activity.map(d => `<div class="activity-day" title="${d.key}：运行 ${d.runs} / 通过 ${d.passes} / 失败 ${d.fails}">
+              <div class="activity-stack"><i class="a-pass" style="height:${d.passes ? Math.max(4, Math.round((d.passes / maxDay) * 100)) : 0}%"></i><i class="a-fail" style="height:${d.fails ? Math.max(4, Math.round((d.fails / maxDay) * 100)) : 0}%"></i><i class="a-run" style="height:${d.runs ? Math.max(4, Math.round((d.runs / maxDay) * 100)) : 0}%"></i></div>
+              <span>${d.label}</span>
+            </div>`).join('')}
+          </div>
+          <div class="activity-legend"><span><i class="a-pass"></i>通过</span><span><i class="a-fail"></i>失败</span><span><i class="a-run"></i>运行</span></div>
+        </section>
+
+        <section class="dash-card card">
+          <div class="dash-card-head"><h2>考试记录</h2><a href="#/exams">去考试中心 →</a></div>
+          <div class="mini-exam-list">
+            ${exams.map(def => {
+              const rec = progress.exam(def.id);
+              return `<div class="mini-exam-row">
+                <span>${def.type === 'final' ? '🏁' : '📘'} ${def.title}</span>
+                ${rec ? `<b>${rec.best}/${def.taskIds.length}</b><small>${rec.passed ? '已通过' : '未通过'} · ${rec.attempts} 次</small>` : '<em>未参加</em>'}
+              </div>`;
+            }).join('')}
+          </div>
+        </section>
+
+        <section class="dash-card card">
+          <div class="dash-card-head"><h2>最近错题</h2><a href="#/wrong">查看全部 →</a></div>
+          ${recent.length ? `<div class="mini-wrong-list">${recent.map(w => {
+            const ctx = findTaskContext(w.id);
+            return ctx ? `<a class="mini-wrong-row" href="#/lesson/${ctx.chapter.id}?task=${w.id}"><span>${ctx.chapter.num} · ${ctx.task.title}</span><b>${w.count} 次</b></a>` : '';
+          }).join('')}</div>` : '<p class="empty-line">还没有错题，继续保持。</p>'}
+        </section>
+      </main>
+    </div>`;
+  bindCommonEvents();
+}
+
+function renderWrongBook() {
+  setNavActive('wrong');
+  document.title = '错题本 · 小白学 Python';
+  const list = progress.wrongList();
+  const resolved = progress.wrongList(true).filter(w => w.resolved).length;
+  view.innerHTML = `
+    <div class="dash-shell">
+      <div class="lesson-toolbar">
+        <a class="lt-back" href="#/">← 课程目录</a>
+        <span class="lt-board">学习中心</span>
+        <span class="lt-pos">错题本</span>
+      </div>
+      <main class="dash-main">
+        <div class="dash-head">
+          <div><div class="crumb">针对性复习</div><h1>错题本</h1>
+          <p>提交判题失败会自动收进来；在同一道题上通过后自动标记为已解决。共 ${list.length} 道待解决${resolved ? `，另有 ${resolved} 道已解决` : ''}。</p></div>
+          <div class="dash-actions"><a class="btn btn-sm" href="#/stats">看统计</a><a class="btn btn-primary btn-sm" href="#/lesson/${firstUnfinished().id}">继续学习</a></div>
+        </div>
+        ${list.length ? `<div class="wrong-list">${list.map(w => {
+          const ctx = findTaskContext(w.id);
+          if (!ctx) return '';
+          return `<div class="wrong-card card">
+            <div class="wrong-main">
+              <div class="wrong-top"><span class="pill pill-lock">${ctx.chapter.num}</span><span class="pill">${ctx.chapter.title}</span><b>${ctx.task.title}</b></div>
+              <div class="wrong-msg">${esc(w.message || '上次判题未通过')}</div>
+              <div class="wrong-meta">错 ${w.count} 次 · 最近 ${shortDate(w.lastAt)}</div>
+            </div>
+            <div class="wrong-actions"><a class="btn btn-primary btn-sm" href="#/lesson/${ctx.chapter.id}?task=${ctx.task.id}">去重做 →</a></div>
+          </div>`;
+        }).join('')}</div>` : `<div class="empty-state card"><div>✓</div><h2>错题本是空的</h2><p>做题时判题失败会自动记录；通过后自动解决。继续去学下一节吧。</p><a class="btn btn-primary" href="#/lesson/${firstUnfinished().id}">去学习 →</a></div>`}
+      </main>
+    </div>`;
+  bindCommonEvents();
+}
+
+function renderNotes() {
+  setNavActive('notes');
+  document.title = '我的笔记 · 小白学 Python';
+  const list = progress.noteList();
+  view.innerHTML = `
+    <div class="dash-shell">
+      <div class="lesson-toolbar">
+        <a class="lt-back" href="#/">← 课程目录</a>
+        <span class="lt-board">学习中心</span>
+        <span class="lt-pos">我的笔记</span>
+      </div>
+      <main class="dash-main">
+        <div class="dash-head">
+          <div><div class="crumb">个人学习记录</div><h1>我的笔记</h1><p>每节正文底部都可以写笔记，自动保存在当前浏览器，也会跟随进度一起导出。</p></div>
+          <div class="dash-actions"><a class="btn btn-sm" href="#/stats">看统计</a><a class="btn btn-primary btn-sm" href="#/lesson/${firstUnfinished().id}">继续学习</a></div>
+        </div>
+        ${list.length ? `<div class="notes-list">${list.map(n => {
+          const ch = chapterById(n.id);
+          if (!ch) return '';
+          return `<article class="note-card card">
+            <div class="note-card-head"><a href="#/lesson/${ch.id}">${ch.num} · ${ch.title}</a>
+              <button class="link-btn" data-act="delete-note" data-ch="${ch.id}">删除</button></div>
+            <pre class="note-preview">${esc(n.text.slice(0, 500))}${n.text.length > 500 ? '\n…' : ''}</pre>
+            <div class="note-card-foot"><span>${n.text.length} 字符</span><a href="#/lesson/${ch.id}?focus=notes">继续编辑 →</a></div>
+          </article>`;
+        }).join('')}</div>` : `<div class="empty-state card"><div>✎</div><h2>还没有笔记</h2><p>在任意章节底部写下自己的理解，它会出现在这里。</p><a class="btn btn-primary" href="#/lesson/${chapters[0].id}?focus=notes">去第一节写笔记 →</a></div>`}
+      </main>
+    </div>`;
+  bindCommonEvents();
+}
+
+/* ============================== 考试中心 ============================== */
+
+let examSession = null;
+
+function stopExamTimer() {
+  if (examSession && examSession.timer) clearInterval(examSession.timer);
+  if (examSession) examSession.timer = null;
+}
+
+function renderExams() {
+  stopExamTimer();
+  examSession = null;
+  setNavActive('exams');
+  document.title = '考试中心 · 小白学 Python';
+  const doneAll = chapters.every(isChapterDone);
+  view.innerHTML = `
+    <div class="dash-shell">
+      <div class="lesson-toolbar">
+        <a class="lt-back" href="#/">← 课程目录</a>
+        <span class="lt-board">学习中心</span>
+        <span class="lt-pos">考试中心</span>
+      </div>
+      <main class="dash-main">
+        <div class="dash-head">
+          <div><div class="crumb">单元考 + 结业考</div><h1>考试中心</h1>
+          <p>题目全部来自已学章节，提交后自动判题。单元考在整块学完后解锁；结业考在全部 54 节通关后解锁。自由版/复习版可以提前体验。</p></div>
+          <div class="dash-actions"><a class="btn btn-sm" href="#/stats">看统计</a><a class="btn btn-primary btn-sm" href="#/wrong">错题本 ${progress.wrongCount() ? `<b>${progress.wrongCount()}</b>` : ''}</a></div>
+        </div>
+        <div class="exam-grid">
+          ${exams.map(def => {
+            const unlocked = examUnlocked(def);
+            const rec = progress.exam(def.id);
+            const board = def.board ? boardById(def.board) : null;
+            const doneCount = board ? board.chapters.filter(isChapterDone).length : chapters.filter(isChapterDone).length;
+            const req = board ? `${board.name} 全部 ${board.chapters.length} 节通关` : `全部 ${chapters.length} 节通关`;
+            return `<article class="exam-card card ${unlocked ? '' : 'is-locked'}">
+              <div class="exam-card-top"><span class="pill ${def.type === 'final' ? 'pill-task' : 'pill-accent'}">${def.type === 'final' ? '结业考' : '单元考'}</span><span class="pill">${def.minutes} 分钟</span>${rec ? `<span class="pill pill-done">${rec.best}/${def.taskIds.length}</span>` : ''}</div>
+              <h3>${def.title}</h3>
+              <p>${def.desc}</p>
+              <div class="exam-card-meta"><span>${def.taskIds.length} 题</span><span>60% 通过</span><span>${doneCount}/${board ? board.chapters.length : chapters.length} 节</span></div>
+              ${unlocked ? `<a class="btn btn-primary btn-sm" href="#/exam/${def.id}">${rec ? '再考一次' : '开始考试'} →</a>` : `<div class="exam-lock"><span>🔒 ${req}后解锁</span><a class="link-btn" href="#/stats">看还差哪几节</a></div>`}
+            </article>`;
+          }).join('')}
+        </div>
+        <p class="dash-footnote">考试判题不会把结果写进普通练习进度，但会记录每次成绩；考试中做错的题会进入错题本。${doneAll ? ' 你已经通关全部章节，可以参加结业考了。' : ''}</p>
+      </main>
+    </div>`;
+  bindCommonEvents();
+}
+
+function renderExamQuestion(obj, index, def) {
+  const task = obj.task;
+  return `
+    <div class="task exam-question" data-task="${task.id}" data-exam="1" data-exam-id="${def.id}">
+      <div class="task-head">
+        <span class="task-idx">第 ${index + 1} 题</span>
+        <span class="task-title">${task.title}</span>
+        <span class="task-state s0" data-exam-state>未提交</span>
+      </div>
+      <div class="task-body">
+        <div class="task-prompt">${task.prompt}</div>
+        <div class="editor">
+          <div class="ed-bar"><span>python</span><span class="ed-pos"></span></div>
+          <textarea class="ed-area" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="考试代码编辑器">${esc(task.starter || '')}</textarea>
+          <div class="ed-out" hidden></div>
+        </div>
+      </div>
+      <div class="task-foot">
+        <button class="btn btn-run btn-sm" data-act="run-task">▶ 运行</button>
+        <button class="btn btn-primary btn-sm" data-act="judge-exam">✓ 提交本题</button>
+        <span class="spacer"></span>
+        <span class="exam-q-hint">判题通过后计 1 分</span>
+      </div>
+    </div>`;
+}
+
+function renderExamPage(def) {
+  stopExamTimer();
+  setNavActive('exams');
+  document.title = def.title + ' · 小白学 Python';
+  examSession = { def, started: false, submitted: false, answers: {}, timer: null, endsAt: 0, startAt: 0 };
+
+  if (!examUnlocked(def)) {
+    const board = def.board ? boardById(def.board) : null;
+    const req = board ? `《${board.name}》全部 ${board.chapters.length} 节通关` : `全部 ${chapters.length} 节通关`;
+    view.innerHTML = `
+      <div class="dash-shell">
+        <div class="lesson-toolbar"><a class="lt-back" href="#/exams">← 考试中心</a><span class="lt-board">${def.title}</span></div>
+        <main class="dash-main"><div class="empty-state card"><div>🔒</div><h2>还没解锁</h2><p>${req}后自动解锁；也可以切到自由版/复习版提前体验。</p>${renderModeSwitch()}<a class="btn" href="#/exams">返回考试中心</a></div></main>
+      </div>`;
+    bindCommonEvents();
+    return;
+  }
+
+  const questions = examTaskObjects(def);
+  const topics = questions.map((q, i) => `<li><span>第 ${i + 1} 题</span>${q.chapter.num} · ${q.task.title}</li>`).join('');
+  view.innerHTML = `
+    <div class="dash-shell exam-shell">
+      <div class="lesson-toolbar">
+        <a class="lt-back" href="#/exams">← 考试中心</a>
+        <span class="lt-board">${def.title}</span>
+        <span class="lt-pos"><span data-role="exam-timer">--:--</span></span>
+      </div>
+      <main class="dash-main">
+        <div id="exam-body">
+          <div class="exam-brief card">
+            <div class="exam-brief-head"><div><div class="crumb">${def.type === 'final' ? '结业综合考试' : '单元考试'}</div><h1>${def.title}</h1></div><span class="exam-score-badge">${def.taskIds.length} 题 · ${def.minutes} 分钟</span></div>
+            <p>${def.desc}</p>
+            <div class="exam-rules">
+              <span>✓ 每题独立提交，通过计 1 分</span>
+              <span>✓ ${def.pass}% 通过</span>
+              <span>✓ 时间到自动交卷</span>
+              <span>✓ 不写入普通练习进度</span>
+            </div>
+            <h3>题目范围</h3>
+            <ul class="exam-topics">${topics}</ul>
+            <div class="exam-brief-actions"><button class="btn btn-primary" data-act="start-exam">开始计时 →</button><a class="btn" href="#/exams">先不考</a></div>
+          </div>
+        </div>
+      </main>
+    </div>`;
+  bindCommonEvents();
+}
+
+function startExam() {
+  if (!examSession || examSession.started) return;
+  const { def } = examSession;
+  examSession.started = true;
+  examSession.startAt = Date.now();
+  examSession.endsAt = Date.now() + def.minutes * 60 * 1000;
+  const questions = examTaskObjects(def);
+  const body = view.querySelector('#exam-body');
+  body.innerHTML = `
+    <div class="exam-run-head card">
+      <div><span class="pill pill-accent">考试进行中</span><h2>${def.title}</h2></div>
+      <div class="exam-run-stats"><span data-role="exam-score">0 / ${def.taskIds.length}</span><span data-role="exam-timer">--:--</span></div>
+    </div>
+    ${questions.map((q, i) => renderExamQuestion(q, i, def)).join('')}
+    <div class="exam-submit-bar"><span>可以逐题提交，也可以最后统一交卷；未提交的题按 0 分计。</span><button class="btn btn-primary" data-act="submit-exam">交卷并查看成绩 →</button></div>`;
+  bindEditorEvents();
+  bindCommonEvents();
+  tickExam();
+  examSession.timer = setInterval(tickExam, 1000);
+  window.scrollTo({ top: 0 });
+}
+
+function tickExam() {
+  if (!examSession || !examSession.started) return;
+  const left = Math.max(0, examSession.endsAt - Date.now());
+  const text = `${String(Math.floor(left / 60000)).padStart(2, '0')}:${String(Math.floor((left % 60000) / 1000)).padStart(2, '0')}`;
+  view.querySelectorAll('[data-role="exam-timer"]').forEach(el => { el.textContent = text; });
+  if (left <= 0 && !examSession.submitted) submitExam(true);
+}
+
+function updateExamScore() {
+  if (!examSession) return;
+  const passed = Object.values(examSession.answers).filter(a => a && a.passed).length;
+  view.querySelectorAll('[data-role="exam-score"]').forEach(el => { el.textContent = `${passed} / ${examSession.def.taskIds.length}`; });
+}
+
+async function judgeExamTask(wrap) {
+  if (!examSession || examSession.submitted) return;
+  const data = taskObjOf(wrap);
+  if (!data) return;
+  if (wrap.dataset.busy === '1') return;
+  wrap.dataset.busy = '1';
+  const ta = wrap.querySelector('.ed-area');
+  const code = ta.value;
+  const judgeBtn = wrap.querySelector('[data-act="judge-exam"]');
+  const runBtn = wrap.querySelector('[data-act="run-task"]');
+  judgeBtn.disabled = true;
+  if (runBtn) runBtn.disabled = true;
+  setOut(wrap, `<span class="o-label">判题中</span>${pyStatusText()}`, '');
+  let result = { passed: false, message: '', output: '' };
+  try {
+    if (data.task.mode === 'output') {
+      const res = await execute(code, { packages: packagesOf(data.task, data.chapter) });
+      if (res.status === 'error') {
+        result = { passed: false, message: composeError(res), output: res.output || '' };
+      } else {
+        const actual = normalizeOutput(res.output);
+        const expect = normalizeOutput(data.task.expect || '');
+        result = actual === expect
+          ? { passed: true, message: '输出与预期一致', output: actual }
+          : { passed: false, message: `期望输出：\n${expect || '(空输出)'}\n\n你的输出：\n${actual || '(空输出)'}`, output: actual };
+      }
+    } else {
+      const res = await execute(code, { tests: data.task.tests || '', packages: packagesOf(data.task, data.chapter) });
+      if (res.status === 'pass') result = { passed: true, message: res.message || '全部检查点通过', output: res.output || '' };
+      else if (res.status === 'error') result = { passed: false, message: composeError(res), output: res.output || '' };
+      else result = { passed: false, message: (humanizeJudge(res.message) || '结果不符合题目要求') + (res.output ? `\n\n你的输出：\n${res.output}` : ''), output: res.output || '' };
+    }
+  } catch (e) {
+    result = { passed: false, message: isTimeoutError(e) ? '本题运行超时，已强制停止' : (e.message || String(e)), output: '' };
+  } finally {
+    wrap.dataset.busy = '0';
+    judgeBtn.disabled = false;
+    if (runBtn) runBtn.disabled = false;
+  }
+  examSession.answers[data.task.id] = result;
+  if (result.passed) {
+    progress.clearWrong(data.task.id);
+    progress.recordActivity('pass');
+    setOut(wrap, `<span class="o-label">✓ 本题通过</span>${esc(result.message)}${result.output ? `\n\n你的输出：\n${esc(result.output)}` : ''}`, 'ok');
+  } else {
+    progress.markWrong(data.task.id, result.message);
+    progress.recordActivity('fail');
+    setOut(wrap, `<span class="o-label">✗ 本题未通过</span>${esc(result.message)}`, 'err');
+  }
+  const state = wrap.querySelector('[data-exam-state]');
+  state.className = 'task-state ' + (result.passed ? 's2' : 's1');
+  state.textContent = result.passed ? '✓ 已通过' : '未通过';
+  wrap.classList.toggle('passed', result.passed);
+  updateExamScore();
+}
+
+function submitExam(auto = false) {
+  if (!examSession || examSession.submitted || !examSession.started) return;
+  const { def } = examSession;
+  const total = def.taskIds.length;
+  const answered = Object.keys(examSession.answers).length;
+  if (!auto && answered < total && !confirm(`还有 ${total - answered} 题没提交，未提交的题按 0 分计。确定交卷吗？`)) return;
+  examSession.submitted = true;
+  stopExamTimer();
+  const passed = Object.values(examSession.answers).filter(a => a && a.passed).length;
+  const pct = Math.round((passed / total) * 100);
+  const ok = pct >= (def.pass || 60);
+  const duration = Math.round((Date.now() - examSession.startAt) / 1000);
+  progress.recordExam(def.id, { score: passed, total, passed: ok });
+  progress.recordActivity('exam');
+  view.querySelectorAll('[data-act="judge-exam"], [data-act="run-task"]').forEach(btn => { btn.disabled = true; });
+  const result = `
+    <div class="exam-result card ${ok ? 'ok' : 'fail'}">
+      <div class="exam-result-top"><span class="exam-result-icon">${ok ? '🏁' : '📘'}</span><div><h2>${ok ? '通过考试' : '还没达到通过线'}</h2><p>${def.title}</p></div><b>${passed}<small>/${total}</small></b></div>
+      <div class="exam-result-bar"><i style="width:${pct}%"></i></div>
+      <div class="exam-result-meta"><span>得分 ${pct}%</span><span>通过线 ${def.pass || 60}%</span><span>用时 ${Math.floor(duration / 60)} 分 ${duration % 60} 秒</span><span>${auto ? '时间到自动交卷' : '手动交卷'}</span></div>
+      <div class="exam-result-actions"><button class="btn btn-primary" data-act="restart-exam">再考一次</button><a class="btn" href="#/exams">返回考试中心</a><a class="btn btn-ghost" href="#/wrong">查看错题本</a></div>
+    </div>`;
+  const body = view.querySelector('#exam-body');
+  body.insertAdjacentHTML('afterbegin', result);
+  document.querySelectorAll('[data-act="submit-exam"]').forEach(el => { el.remove(); });
+  body.querySelector('.exam-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 /* ============================== 路由 ============================== */
 
 function route(force) {
   const hash = location.hash || '#/';
+  stopExamTimer();
   updateHeaderProgress();
-  setNavActive(hash === '#/about' ? 'about' : (hash.startsWith('#/lesson') ? 'lesson' : 'home'));
+  setNavActive(hash === '#/about' ? 'about' : (hash.startsWith('#/lesson') ? 'lesson' : (hash.startsWith('#/stats') ? 'stats' : (hash.startsWith('#/wrong') ? 'wrong' : (hash.startsWith('#/notes') ? 'notes' : (hash.startsWith('#/exam') ? 'exams' : 'home'))))));
   document.querySelectorAll('.site-nav a[data-nav="lesson"]').forEach(a => {
     a.href = '#/lesson/' + firstUnfinished().id;
   });
 
   if (hash.startsWith('#/lesson/')) {
-    const id = decodeURIComponent(hash.replace('#/lesson/', '').split('?')[0]);
+    const raw = hash.replace('#/lesson/', '');
+    const [rawId, query] = raw.split('?');
+    const id = decodeURIComponent(rawId);
     const ch = chapterById(id);
     if (!ch) {
       history.replaceState(null, '', '#/');
@@ -1257,6 +1912,39 @@ function route(force) {
       return;
     }
     renderLesson(ch);
+    const focusTask = new URLSearchParams(query || '').get('task');
+    const focusNotes = new URLSearchParams(query || '').get('focus') === 'notes';
+    if (focusNotes) {
+      setTimeout(() => {
+        const el = view.querySelector('#notes');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 80);
+    } else if (focusTask) {
+      setTimeout(() => {
+        const el = view.querySelector(`.task[data-task="${focusTask}"]`);
+        if (el) {
+          el.classList.add('is-focus');
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 80);
+    } else {
+      window.scrollTo({ top: 0 });
+    }
+    return;
+  }
+  if (hash === '#/stats') { renderStats(); window.scrollTo({ top: 0 }); return; }
+  if (hash === '#/wrong') { renderWrongBook(); window.scrollTo({ top: 0 }); return; }
+  if (hash === '#/notes') { renderNotes(); window.scrollTo({ top: 0 }); return; }
+  if (hash === '#/exams') { renderExams(); window.scrollTo({ top: 0 }); return; }
+  if (hash.startsWith('#/exam/')) {
+    const def = examById(decodeURIComponent(hash.replace('#/exam/', '').split('?')[0]));
+    if (!def) {
+      history.replaceState(null, '', '#/exams');
+      renderExams();
+      toast('找不到这张试卷，已回到考试中心', 'warn');
+      return;
+    }
+    renderExamPage(def);
     window.scrollTo({ top: 0 });
     return;
   }
