@@ -1,0 +1,11 @@
+{
+  "appId": "io.github.progtsunmi.pythoncourse",
+  "appName": "小白学 Python",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

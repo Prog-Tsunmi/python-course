@@ -1,0 +1,11 @@
+/* Capacitor Android / 刘海屏安全区适配。浏览器里 env() 通常为 0，不影响原布局。 */
+#app{padding-bottom:env(safe-area-inset-bottom, 0px)}
+
+.site-header{
+  height:calc(var(--header-h) + env(safe-area-inset-top, 0px));
+  padding-top:env(safe-area-inset-top, 0px);
+}
+
+@media (max-width:760px){
+  .site-header{padding:env(safe-area-inset-top, 0px) 14px 0}
+}
