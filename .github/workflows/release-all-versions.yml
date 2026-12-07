@@ -74,7 +74,7 @@ jobs:
           exit $rc
 
       - name: Annotate release error
-        if: failure()
+        if: steps.release.outcome == 'failure'
         run: |
           log=$(cat /tmp/release.log 2>/dev/null | head -c 1000)
           log=${log//'%'/'%25'}
