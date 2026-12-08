@@ -1,8 +1,20 @@
 # 小白学 Python · 浏览器里就能跑
 
+> Copyright (c) 2026 tsunmi. Licensed under the [Tsunmi Source Available License v3.5](https://github.com/Prog-Tsunmi/About-Me/blob/main/LICENSE). This license applies to all tsunmi projects unless otherwise stated.
+
 一个**纯静态、无后端**的闯关式 Python 教程站：54 节课、117 道可自动判分的练习，覆盖 Python 基础 / 进阶 / 工程化与发布 / 爬虫 / 数据分析五个板块。所有代码都在浏览器里用 [Pyodide](https://pyodide.org/) 本地运行，学习进度存在 `localStorage`，不需要注册、不需要服务器、不需要数据库。
 
 站点内置「使用说明」页（`#/about`），用一句话讲清怎么判题、怎么解锁、有哪些限制。
+
+## 稳定版 / Beta
+
+站点内置两个频道，共用同一份学习进度：
+
+- **稳定版（默认）**：只保留已验证功能，不注册 Service Worker，不自动加载 Pyodide。
+- **Beta**：完整离线 PWA、随机刷题、错题筛选、28 天学习日历。属于预发布测试，新增功能可能继续调整。
+- 可通过 URL `?channel=stable` / `?channel=beta` 直接进入，也可在页头或页脚切换。
+
+安全与 SEO 加固：CSP 限制脚本/连接来源、HTTPS 升级、页面用途与版权声明、`robots.txt`、`sitemap.xml`、标准 meta 描述。Pyodide 严格在用户点击「运行 / 提交判题」后才加载。
 
 页面结构与视觉参考 <https://learn-py.org/>：深色底 + 薄荷绿强调色，首页 = 大标题 + 可运行示例卡 + 五板块课程目录；章节页 = 左侧章节列表 + 中间正文/练习 + 右侧本节目录。
 
@@ -16,6 +28,7 @@ python-course/
 ├── assets/
 │   ├── css/
 │   │   └── style.css           # 全站样式（深色主题、三栏章节布局、代码块、练习卡、响应式）
+│   ├── icons/                  # PWA 192 / 512 / Apple Touch 图标
 │   └── js/
 │       ├── app.js              # 路由、首页、章节页渲染、判题、解锁、交互（ES module 入口）
 │       ├── pyRunner.js         # 主线程侧：Worker 生命周期、超时、串行队列、对外 API
@@ -36,14 +49,44 @@ python-course/
 │   ├── browser-test.py         # Playwright 端到端测试（首页/判题/解锁/刷新/草稿）
 │   ├── check-exams.mjs         # 代码匹配测试：考试题引用、板块归属、结业覆盖
 │   ├── feature-test.py         # 新功能端到端测试（模式/笔记/错题/统计/复习卡/考试/导入导出）
+│   ├── beta-test.py            # 稳定/Beta 频道、CSP、离线包、断网 Python、刷题与日历测试
 │   ├── dump-blocks.mjs         # 把可运行的示例代码块导出成 /tmp/blocks.json
 │   ├── run-blocks.py           # 批量执行全部示例代码块
-│   └── check-blocks.py         # 在浏览器里逐块比对实际输出与静态参考输出
-├── package.json                # 只为了让 Node 把 content/*.js 当 ES module，站点本身不依赖 Node
+│   ├── check-blocks.py         # 在浏览器里逐块比对实际输出与静态参考输出
+│   └── build-mobile.mjs        # 把站点复制到 www/，供 Capacitor 打包
+├── manifest.webmanifest        # PWA 清单（Beta 安装、独立窗口）
+├── sw.js                       # Beta 离线 Service Worker（站点外壳 + Pyodide 运行时）
+├── robots.txt / sitemap.xml    # 搜索引擎说明
+├── capacitor.config.json       # Capacitor Android 壳配置（appId / webDir / https scheme）
+├── .github/workflows/android.yml # GitHub Actions：自动构建 debug APK
+├── package.json                # ESM 标记 + Capacitor 依赖与安卓构建脚本
 └── README.md
 ```
 
-**没有构建步骤**：浏览器直接加载 ES module，改完文件刷新即可。也**没有依赖**：不用 npm install、不用打包器。
+**浏览器预览没有构建步骤**：直接加载 ES module，改完文件刷新即可，也不需要安装依赖。只有要打安卓 APK 时才需要 `npm install`、Capacitor 和 Android SDK。
+
+### 安卓 APK
+
+项目用 **Capacitor WebView 壳**打包，不是把 Python 教程改写成原生 Android：
+
+- App 仍然是同一个静态站点，运行在系统 WebView 里；`localStorage` 进度、笔记、错题和考试记录会保存在 App 沙盒中。
+- `npm run build:mobile` 把 `index.html`、`assets/`、`content/` 复制到 `www/`。
+- GitHub Actions 工作流 `.github/workflows/android.yml` 会安装 Node 22、Java 21、Android SDK，临时生成 `android/` 工程并执行 `gradle assembleDebug`，最后上传 `app-debug.apk` 作为 Actions artifact。
+- 手动构建（本机需 Java 17+、Android SDK 35）：
+
+```bash
+npm install
+npm run build:mobile
+npx cap add android      # 首次
+npx cap sync android
+cd android && ./gradlew assembleDebug
+# 产物：android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+- debug APK 可直接侧载测试；正式发布包需要自己的 keystore 签名，不能把密钥提交到仓库。
+- **首次运行仍需联网下载 Pyodide**（约 10 MB）；完全离线使用需要把 Pyodide 及 pandas / BeautifulSoup 预装进 APK，体积会明显增大。
+- 导出进度在 App 内会调用系统分享面板，把 JSON 备份保存到文件或发送到其他 App；导入仍走系统文件选择器。
+- Android 返回键已接到站点路由：有上一页就返回上一页，在首页再按一次退出 App。
 
 ---
 

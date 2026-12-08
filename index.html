@@ -3,8 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' https://gcore.jsdelivr.net https://testingcf.jsdelivr.net https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://gcore.jsdelivr.net https://testingcf.jsdelivr.net https://cdn.jsdelivr.net; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="author" content="tsunmi">
+<meta name="theme-color" content="#020618">
+<meta name="keywords" content="Python教程,Python入门,在线Python,浏览器运行Python,Pyodide,编程练习,小白学Python">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="小白学 Python">
+<meta property="og:title" content="小白学 Python · 浏览器里就能跑">
+<meta property="og:description" content="54 节 Python 闯关课程、117 道自动判题练习，浏览器本地运行，无需安装环境。">
+<meta property="og:url" content="https://prog-tsunmi.github.io/python-course/">
+<meta property="og:locale" content="zh_CN">
 <title>小白学 Python · 浏览器里就能跑</title>
-<meta name="description" content="从零基础到工程实践的 Python 闯关教程：章节阅读、在线运行、练习自动判题，答对解锁下一节。">
+<meta name="description" content="从零基础到工程实践的 Python 闯关教程：54 节课程、117 道自动判题练习，浏览器本地运行，答对解锁下一节。">
+<link rel="canonical" href="https://prog-tsunmi.github.io/python-course/">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="小白学 Python">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300d294'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='17' font-weight='700' text-anchor='middle' fill='%23020618'%3Epy%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/css/style.css">
 <link rel="stylesheet" href="assets/css/mobile.css">
@@ -24,7 +42,12 @@
       <a href="#/wrong" data-nav="wrong">错题</a>
       <a href="#/notes" data-nav="notes">笔记</a>
       <a href="#/about" data-nav="about">使用说明</a>
+      <a href="#/quiz" data-nav="quiz" data-beta-only>刷题</a>
     </nav>
+    <div class="channel-switch" role="group" aria-label="站点版本">
+      <button type="button" data-channel-set="stable" title="稳定版：只包含已验证功能">稳定版</button>
+      <button type="button" data-channel-set="beta" title="Beta：体验中的新功能">Beta</button>
+    </div>
     <div class="header-progress" title="已通关章节 / 全部章节">
       <span class="hp-label">通关</span>
       <span class="hp-track"><i id="hp-fill" style="width:0%"></i></span>
@@ -36,9 +59,16 @@
   <footer class="site-footer">
     <span>纯静态 · 无后端 · Pyodide 浏览器本地运行 Python</span>
     <span class="sep">·</span>
+    <span>仅用于 Python 学习，不收集账号或个人数据</span>
+    <span class="sep">·</span>
     <span>学习进度只保存在本机浏览器</span>
     <span class="sep">·</span>
     <span>© 2026 tsunmi · <a href="https://github.com/Prog-Tsunmi/About-Me/blob/main/LICENSE" target="_blank" rel="noopener">Tsunmi Source Available License v3.5</a></span>
+    <span class="sep">·</span>
+    <div class="footer-channel" role="group" aria-label="站点版本">
+      <button type="button" data-channel-set="stable">稳定版</button>
+      <button type="button" data-channel-set="beta">Beta</button>
+    </div>
   </footer>
 </div>
 

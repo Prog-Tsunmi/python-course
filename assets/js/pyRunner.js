@@ -220,7 +220,3 @@ async function executeExclusive(source, opts = {}) {
 
 export function isReady() { return ready; }
 
-/** 首页预热：把 Pyodide 和 Worker 提前启动好，用户点「运行」时更快 */
-export function warmup() {
-  ensureWorker().catch(() => {});
-}

@@ -1,0 +1,7 @@
+# 小白学 Python：纯静态 Python 教学站点
+User-agent: *
+Allow: /
+Disallow: /android/
+Disallow: /www/
+
+Sitemap: https://prog-tsunmi.github.io/python-course/sitemap.xml

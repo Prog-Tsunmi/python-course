@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 512 512" role="img" aria-label="小白学 Python">
+  <rect width="192" height="192" rx="104" fill="#0f172a"/>
+  <path d="M112 150 246 186v206L112 356Z" fill="#FFD43B"/>
+  <path d="M400 150 266 186v206L400 356Z" fill="#4B8BBE"/>
+  <path d="M246 186h20v206h-20Z" fill="#1e293b" opacity=".9"/>
+  <path d="M140 196l64 18v22l-64-18Z" fill="#0f172a" opacity=".52"/>
+  <path d="M140 244l44 12v22l-44-12Z" fill="#0f172a" opacity=".38"/>
+  <path d="M308 214l64-18v22l-64 18Z" fill="#e8f1ff" opacity=".78"/>
+  <path d="M328 262l44-12v22l-44 12Z" fill="#e8f1ff" opacity=".62"/>
+  <circle cx="256" cy="424" r="10" fill="#FFD43B"/>
+  <circle cx="256" cy="424" r="4" fill="#0f172a"/>
+</svg>

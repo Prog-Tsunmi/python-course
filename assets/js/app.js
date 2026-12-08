@@ -2,16 +2,77 @@ import { boards, chapters, chapterById, boardById, chapterIndex } from '../../co
 import { exams, examById } from '../../content/exams.js';
 import { highlightPython } from './highlight.js';
 import { progress } from './progress.js';
-import { execute, ensurePackages, warmup, setStatusHandler } from './pyRunner.js';
+import { execute, ensurePackages, setStatusHandler } from './pyRunner.js';
 
 const view = document.getElementById('view');
 const toastEl = document.getElementById('toast');
 const hpFill = document.getElementById('hp-fill');
 const hpNum = document.getElementById('hp-num');
 const codeStore = new Map();
+
+/* ============================== 稳定版 / Beta 频道 ============================== */
+const CHANNEL_KEY = 'pycourse.channel';
+const CHANNEL_QUERY = 'channel';
+function normalizeChannel(value) {
+  return value === 'beta' ? 'beta' : 'stable';
+}
+function initialChannel() {
+  try {
+    const fromUrl = new URLSearchParams(location.search).get(CHANNEL_QUERY);
+    if (fromUrl) return normalizeChannel(fromUrl);
+    return normalizeChannel(localStorage.getItem(CHANNEL_KEY));
+  } catch (e) {
+    return 'stable';
+  }
+}
+let channel = initialChannel();
+function isBeta() { return channel === 'beta'; }
+function applyChannel() {
+  document.documentElement.dataset.channel = channel;
+  document.querySelectorAll('[data-channel-set]').forEach(btn => {
+    const active = btn.dataset.channelSet === channel;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+}
+function switchChannel(next) {
+  const target = normalizeChannel(next);
+  if (target === channel) return;
+  channel = target;
+  try { localStorage.setItem(CHANNEL_KEY, target); } catch (e) {}
+  const url = new URL(location.href);
+  url.searchParams.set(CHANNEL_QUERY, target);
+  location.href = url.toString();
+}
+applyChannel();
+
 let pyStatus = 'idle';
 let pyPkgName = '';
 let toastTimer = null;
+
+/* Beta：PWA / 离线包状态。只有 Beta 频道会注册 Service Worker。 */
+const pwaState = {
+  supported: typeof navigator !== 'undefined' && 'serviceWorker' in navigator,
+  registered: false,
+  installPrompt: null,
+  cacheCount: 0,
+  runtimeCount: 0,
+  downloading: false,
+  offline: typeof navigator !== 'undefined' ? !navigator.onLine : false,
+  message: ''
+};
+let swRegistration = null;
+let wrongView = { board: 'all', sort: 'recent', showResolved: false };
+let quizState = { source: 'wrong', taskId: null, done: 0, tried: 0 };
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  pwaState.installPrompt = e;
+  updatePwaUI();
+});
+window.addEventListener('online', () => { pwaState.offline = false; updatePwaUI(); });
+window.addEventListener('offline', () => { pwaState.offline = true; updatePwaUI(); });
+
 
 /* ============================== 基础工具 ============================== */
 
@@ -130,6 +191,141 @@ function setNavActive(name) {
   });
   const cont = document.querySelector('.site-nav a[data-nav="lesson"]');
   if (cont) cont.href = '#/lesson/' + firstUnfinished().id;
+}
+
+/* ============================== Beta：PWA 与离线包 ============================== */
+
+function pwaSummary() {
+  if (!pwaState.supported) return '当前浏览器不支持 Service Worker，无法启用离线模式。';
+  if (pwaState.downloading) return pwaState.message || '正在下载离线包…';
+  if (pwaState.runtimeCount >= 5) return `离线包已就绪：共缓存 ${pwaState.cacheCount} 个文件，断网也能打开课程并运行 Python。`;
+  if (pwaState.cacheCount > 0) return `站点外壳已缓存 ${pwaState.cacheCount} 个文件；再点「下载离线包」即可补上 Python 运行环境。`;
+  return '还没下载离线包。下载后课程、练习题与 Python 核心运行环境可离线使用。';
+}
+
+function updatePwaUI() {
+  document.querySelectorAll('[data-pwa-summary]').forEach(el => {
+    el.textContent = pwaSummary();
+  });
+  document.querySelectorAll('[data-pwa-state]').forEach(el => {
+    el.textContent = pwaState.offline ? '当前离线' : (pwaState.registered ? '离线模式已启用' : '离线模式未启用');
+    el.classList.toggle('is-offline', pwaState.offline);
+  });
+  document.querySelectorAll('[data-act="download-offline"]').forEach(btn => {
+    btn.disabled = pwaState.downloading || !pwaState.supported;
+    btn.textContent = pwaState.downloading ? '正在下载…' : (pwaState.runtimeCount >= 5 ? '更新离线包' : '下载离线包');
+  });
+  document.querySelectorAll('[data-act="install-pwa"]').forEach(btn => {
+    btn.disabled = false;
+    btn.title = pwaState.installPrompt ? '把站点安装到桌面或手机' : '浏览器暂未提供安装入口，可从浏览器菜单选择“安装应用”';
+  });
+}
+
+function swPost(message) {
+  const target = (swRegistration && (swRegistration.active || swRegistration.waiting)) || (navigator.serviceWorker && navigator.serviceWorker.controller);
+  if (!target) return false;
+  target.postMessage(message);
+  return true;
+}
+
+function handleSwMessage(event) {
+  const msg = event.data || {};
+  if (msg.type === 'CACHE_STATUS') {
+    pwaState.cacheCount = Number(msg.count) || 0;
+    pwaState.runtimeCount = Number(msg.runtimeCount) || 0;
+    pwaState.registered = true;
+    updatePwaUI();
+  } else if (msg.type === 'OFFLINE_PROGRESS') {
+    pwaState.downloading = true;
+    pwaState.message = msg.label || `正在下载 ${msg.done}/${msg.total}`;
+    updatePwaUI();
+  } else if (msg.type === 'OFFLINE_DONE') {
+    pwaState.downloading = false;
+    pwaState.cacheCount = Number(msg.count) || pwaState.cacheCount;
+    pwaState.runtimeCount = Number(msg.runtimeCount) || pwaState.runtimeCount;
+    pwaState.message = msg.error ? ('离线包未完整下载：' + msg.error) : '离线包已就绪。';
+    updatePwaUI();
+    toast(msg.error ? '离线包未完整下载，请联网后重试' : '离线包已就绪：断网也能打开课程和运行 Python', msg.error ? 'warn' : '');
+  }
+}
+
+async function initPWA() {
+  if (!isBeta() || !pwaState.supported) { updatePwaUI(); return; }
+  try {
+    swRegistration = await navigator.serviceWorker.register('sw.js', { scope: './' });
+    pwaState.registered = true;
+    navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    await navigator.serviceWorker.ready;
+    const target = swRegistration.active || navigator.serviceWorker.controller;
+    if (target) target.postMessage({ type: 'CACHE_STATUS' });
+    else setTimeout(() => swPost({ type: 'CACHE_STATUS' }), 600);
+  } catch (e) {
+    console.warn('Service Worker 注册失败：', e);
+    pwaState.registered = false;
+    pwaState.message = '离线模式注册失败：' + (e.message || e);
+  }
+  updatePwaUI();
+}
+
+async function disablePWA() {
+  if (!pwaState.supported) return;
+  try {
+    const scopePath = new URL('./', location.href).pathname;
+    const regs = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(regs
+      .filter(reg => {
+        try { return new URL(reg.scope).pathname === scopePath; } catch (e) { return false; }
+      })
+      .map(reg => reg.unregister()));
+    if (typeof caches !== 'undefined') {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter(key => key.startsWith('pycourse-')).map(key => caches.delete(key)));
+    }
+    pwaState.registered = false;
+    pwaState.cacheCount = 0;
+    pwaState.runtimeCount = 0;
+    pwaState.message = '稳定版不启用离线模式。';
+  } catch (e) {
+    console.warn('清理离线缓存失败：', e);
+  }
+  updatePwaUI();
+}
+
+async function installPWA() {
+  if (!pwaState.installPrompt) {
+    toast('当前浏览器没有提供安装入口，可从浏览器菜单选择“安装应用/添加到主屏幕”', 'warn');
+    return;
+  }
+  pwaState.installPrompt.prompt();
+  const choice = await pwaState.installPrompt.userChoice.catch(() => null);
+  if (choice && choice.outcome === 'accepted') toast('已开始安装到桌面');
+  pwaState.installPrompt = null;
+  updatePwaUI();
+}
+
+async function downloadOffline() {
+  if (!pwaState.supported) {
+    toast('当前浏览器不支持离线缓存', 'warn');
+    return;
+  }
+  if (!isBeta()) {
+    toast('离线模式是 Beta 功能，请先切换到 Beta', 'warn');
+    return;
+  }
+  try {
+    if (!swRegistration) swRegistration = await navigator.serviceWorker.register('sw.js', { scope: './' });
+    await navigator.serviceWorker.ready;
+    pwaState.registered = true;
+    pwaState.downloading = true;
+    pwaState.message = '正在准备离线包…';
+    updatePwaUI();
+    if (!swPost({ type: 'PRECACHE_OFFLINE' })) throw new Error('Service Worker 尚未就绪，请刷新页面后重试');
+  } catch (e) {
+    pwaState.downloading = false;
+    pwaState.message = '无法开始下载：' + (e.message || e);
+    updatePwaUI();
+    toast(pwaState.message, 'warn');
+  }
 }
 
 /* ============================== 进度导出 / 导入 ============================== */
@@ -410,6 +606,13 @@ function renderAbout() {
 
         <div class="lesson-intro">所有 Python 代码都在你的浏览器里运行（Pyodide + WebAssembly），代码和进度都不会上传到任何服务器。</div>
 
+        <h2>稳定版与 Beta</h2>
+        <ul>
+          <li><strong>稳定版</strong>：只保留已经完整复测的功能，适合日常学习。默认进入稳定版。</li>
+          <li><strong>Beta</strong>：在页头或页脚切换。开放完整离线 PWA、随机刷题、错题筛选与 28 天学习日历；新增功能仍在验证，可能先于稳定版变化。</li>
+          <li>两个频道共用同一份学习进度，切换不会清空记录。Beta 功能出问题时，可随时切回稳定版。</li>
+        </ul>
+
         <h2>三步开始</h2>
         <ol>
           <li>点首页的「开始第一节」按顺序学；想先随便翻，可以在任意章节侧栏点「解锁全部章节」。</li>
@@ -462,10 +665,18 @@ function renderAbout() {
 
         <h2>已知限制（重要）</h2>
         <ul>
-          <li><strong>需要联网</strong>：Pyodide 运行时与 pandas / beautifulsoup4 从 CDN 下载，第一次点运行要等几秒到几十秒。</li>
+          <li><strong>默认按需联网</strong>：只有点击「运行 / 提交判题」才会加载 Pyodide；首次会从 CDN 下载运行时与 pandas / beautifulsoup4，可能需要几秒到几十秒。</li>
+          <li><strong>离线模式（Beta）</strong>：在 Beta 首页点「下载离线包」，会缓存站点文件、Pyodide 核心和课程依赖；之后断网也能打开课程并运行 Python。稳定版不注册 Service Worker。</li>
           <li><strong>不支持 input()</strong>：浏览器里没有标准输入，练习都不需要你输入。</li>
           <li><strong>真实网络请求、线程/进程、matplotlib 绘图</strong>：这些示例标了「需本地运行」，请在本地 Python 里跑；判题本身仍然可以在浏览器完成。</li>
           <li><strong>不同步</strong>：没有账号、没有云端备份、没有排行榜。</li>
+        </ul>
+
+        <h2>版权与用途</h2>
+        <ul>
+          <li>本站是纯前端 Python 学习工具，不提供账号、支付、下载器或软件分发，不收集账号与个人数据。</li>
+          <li>代码与课程内容版权归 <strong>tsunmi</strong> 所有，按 <a href="https://github.com/Prog-Tsunmi/About-Me/blob/main/LICENSE" target="_blank" rel="noopener">Tsunmi Source Available License v3.5</a> 授权；完整文本见仓库根目录 <code>LICENSE</code>。</li>
+          <li>页面只从本站和 jsDelivr 的 Pyodide 官方 CDN 加载资源，已启用 Content-Security-Policy 限制来源。</li>
         </ul>
 
         <h2>五个板块</h2>
@@ -475,6 +686,29 @@ function renderAbout() {
       </main>
     </div>`;
   bindCommonEvents();
+}
+
+function renderBetaHomePanel() {
+  if (!isBeta()) return '';
+  return `
+    <section class="beta-home card">
+      <div class="beta-home-head">
+        <div>
+          <div class="crumb">Beta 频道 · 体验中功能</div>
+          <h2>离线学习、随机刷题、学习日历</h2>
+          <p>下载离线包后，课程与 Python 核心环境可以断网使用。当前状态：<b data-pwa-state>${pwaState.offline ? '当前离线' : '离线模式未启用'}</b></p>
+        </div>
+        <span class="beta-badge">β v1.3.0-beta.1</span>
+      </div>
+      <p class="beta-home-summary" data-pwa-summary>${pwaSummary()}</p>
+      <div class="beta-home-actions">
+        <button class="btn btn-primary btn-sm" data-act="download-offline">下载离线包</button>
+        <button class="btn btn-sm" data-act="install-pwa">安装到桌面</button>
+        <a class="btn btn-sm" href="#/quiz">随机刷题</a>
+        <a class="btn btn-sm" href="#/wrong">强化错题本</a>
+      </div>
+      <p class="beta-home-note">离线包包含站点文件、Pyodide 核心运行时，以及课程用到的 pandas / beautifulsoup4 依赖。首次下载体积较大，建议在 Wi‑Fi 下完成。</p>
+    </section>`;
 }
 
 function renderHome() {
@@ -508,9 +742,11 @@ function renderHome() {
         <span><b>${chapters.length}</b> 节课程</span>
         <span><b>${totalTasks}</b> 道练习</span>
         <span>练习进度 <b>${doneTasks}/${totalTasks}</b></span>
-        <span>Pyodide <b>${pyStatus === 'ready' ? '已就绪' : '按需加载'}</b></span>
+        <span>Pyodide <b>${pyStatus === 'ready' ? '已就绪' : '点击后加载'}</b></span>
       </div>
     </section>
+
+    ${renderBetaHomePanel()}
 
     <section class="demo-wrap">
       <div class="demo-card">
@@ -543,6 +779,7 @@ function renderHome() {
   bindEditorEvents();
   initDemoTask(demoTask);
   bindCommonEvents();
+  updatePwaUI();
 }
 
 function renderBoardSection(board) {
@@ -1146,6 +1383,11 @@ function onTaskPassed(wrap, task, chapter, demo) {
   progress.markTask(task.id, true);
   progress.clearWrong(task.id);
   progress.recordActivity('pass');
+  const onQuiz = location.hash.startsWith('#/quiz');
+  if (onQuiz) {
+    quizState.done += 1;
+    toast('✓ 这题通过了，可以换下一题');
+  }
   if (live) {
     markTaskUI(wrap, task, true);
     syncChapterState(chapter);
@@ -1155,7 +1397,7 @@ function onTaskPassed(wrap, task, chapter, demo) {
   if (allDone) {
     const wasDone = progress.chapterDone(chapter.id);
     progress.markChapter(chapter.id, true);
-    if (!wasDone) {
+    if (!wasDone && !onQuiz) {
       const nx = nextChapterOf(chapter);
       toast(nx && !progress.isFree() ? '🎉 本节全部通过，下一节已解锁！'
         : (nx ? '🎉 本节全部通过！' : '🎉 本节全部通过，整个课程都通关了！'));
@@ -1288,6 +1530,54 @@ function bindCommonEvents() {
       progress.markChapter(ch.id, true);
       updateHeaderProgress();
       toast(progress.isFree() ? '已标记完成' : '已标记完成，下一节解锁');
+      route(true);
+    };
+  });
+
+  document.querySelectorAll('[data-channel-set]').forEach(btn => {
+    btn.onclick = () => switchChannel(btn.dataset.channelSet);
+  });
+  document.querySelectorAll('[data-act="switch-beta"]').forEach(btn => {
+    btn.onclick = () => switchChannel('beta');
+  });
+  document.querySelectorAll('[data-act="install-pwa"]').forEach(btn => {
+    btn.onclick = installPWA;
+  });
+  document.querySelectorAll('[data-act="download-offline"]').forEach(btn => {
+    btn.onclick = downloadOffline;
+  });
+
+  const wrongBoard = view.querySelector('[data-wrong-board]');
+  if (wrongBoard) wrongBoard.onchange = () => { wrongView.board = wrongBoard.value; route(true); };
+  const wrongSort = view.querySelector('[data-wrong-sort]');
+  if (wrongSort) wrongSort.onchange = () => { wrongView.sort = wrongSort.value; route(true); };
+  document.querySelectorAll('[data-act="wrong-show-resolved"]').forEach(btn => {
+    btn.onclick = () => { wrongView.showResolved = !wrongView.showResolved; route(true); };
+  });
+  document.querySelectorAll('[data-act="resolve-wrong"]').forEach(btn => {
+    btn.onclick = () => {
+      progress.clearWrong(btn.dataset.task);
+      toast('已标记为已解决');
+      route(true);
+    };
+  });
+  document.querySelectorAll('[data-act="quiz-from-wrong"]').forEach(btn => {
+    btn.onclick = () => {
+      quizState.source = 'wrong';
+      quizState.taskId = null;
+      if (location.hash === '#/quiz') route(true); else location.hash = '#/quiz';
+    };
+  });
+  document.querySelectorAll('[data-act="quiz-source"]').forEach(btn => {
+    btn.onclick = () => {
+      quizState.source = btn.dataset.source === 'all' ? 'all' : 'wrong';
+      quizState.taskId = null;
+      route(true);
+    };
+  });
+  document.querySelectorAll('[data-act="quiz-next"]').forEach(btn => {
+    btn.onclick = () => {
+      pickQuizTask(quizPool());
       route(true);
     };
   });
@@ -1495,6 +1785,116 @@ function shortDate(ts) {
   return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+/* ============================== Beta：学习日历 / 随机刷题 ============================== */
+
+function studyCalendar(days = 28) {
+  const series = progress.activitySeries(days);
+  const max = Math.max(1, ...series.map(d => d.total));
+  return {
+    series,
+    max,
+    totals: series.reduce((acc, d) => ({
+      runs: acc.runs + d.runs,
+      passes: acc.passes + d.passes,
+      fails: acc.fails + d.fails,
+      total: acc.total + d.total
+    }), { runs: 0, passes: 0, fails: 0, total: 0 }),
+    activeDays: series.filter(d => d.total > 0).length,
+    bestDay: series.reduce((best, d) => d.total > best.total ? d : best, { total: 0, key: '', label: '' })
+  };
+}
+
+function calendarLevel(total, max) {
+  if (!total) return 0;
+  const ratio = total / max;
+  if (ratio >= 0.75) return 4;
+  if (ratio >= 0.45) return 3;
+  if (ratio >= 0.2) return 2;
+  return 1;
+}
+
+function renderBetaGate(feature) {
+  view.innerHTML = `
+    <div class="dash-shell">
+      <div class="lesson-toolbar">
+        <a class="lt-back" href="#/">← 课程目录</a>
+        <span class="lt-board">Beta 功能</span>
+      </div>
+      <main class="dash-main">
+        <section class="empty-state card beta-gate">
+          <div>β</div>
+          <h1>${esc(feature)}只在 Beta 频道开放</h1>
+          <p>稳定版只保留已经充分验证的功能。切到 Beta 后可以使用 PWA 离线、随机刷题、错题筛选和学习日历，不影响已有进度。</p>
+          <button class="btn btn-primary" data-act="switch-beta">切换到 Beta →</button>
+          <a class="btn" href="#/">留在稳定版</a>
+        </section>
+      </main>
+    </div>`;
+  bindCommonEvents();
+}
+
+function quizPool() {
+  if (quizState.source === 'wrong') {
+    return progress.wrongList().map(w => findTaskContext(w.id)).filter(Boolean);
+  }
+  const all = [];
+  chapters.forEach(ch => chapterTasks(ch).forEach(task => {
+    if (task.solution || task.tests) all.push({ task, chapter: ch });
+  }));
+  return all;
+}
+
+function pickQuizTask(pool) {
+  if (!pool.length) { quizState.taskId = null; return; }
+  const candidate = pool.filter(x => x.task.id !== quizState.taskId);
+  const list = candidate.length ? candidate : pool;
+  quizState.taskId = list[Math.floor(Math.random() * list.length)].task.id;
+}
+
+function renderQuiz() {
+  if (!isBeta()) { renderBetaGate('随机刷题'); return; }
+  setNavActive('quiz');
+  document.title = '随机刷题 · 小白学 Python';
+  const pool = quizPool();
+  let ctx = quizState.taskId ? findTaskContext(quizState.taskId) : null;
+  if (!ctx || !pool.some(x => x.task.id === quizState.taskId)) {
+    pickQuizTask(pool);
+    ctx = quizState.taskId ? findTaskContext(quizState.taskId) : null;
+  }
+  const wrongLeft = progress.wrongCount();
+  const totalTasks = chapters.reduce((n, c) => n + chapterTasks(c).length, 0);
+  const sourceLabel = quizState.source === 'wrong' ? '未解决错题' : '全部练习';
+  view.innerHTML = `
+    <div class="dash-shell">
+      <div class="lesson-toolbar">
+        <a class="lt-back" href="#/">← 课程目录</a>
+        <span class="lt-board">Beta · 随机刷题</span>
+        <span class="lt-pos">答对即计入进度</span>
+      </div>
+      <main class="dash-main">
+        <div class="dash-head">
+          <div><div class="crumb">专项练习</div><h1>随机刷题</h1>
+          <p>从${sourceLabel}里随机抽一题，提交判题后可以立刻换下一题。答对会正常计入章节进度，错题通过后也会自动移出错题本。</p></div>
+          <div class="dash-actions"><a class="btn btn-sm" href="#/wrong">错题本 ${wrongLeft ? `<b>${wrongLeft}</b>` : ''}</a><a class="btn btn-sm" href="#/stats">学习统计</a></div>
+        </div>
+        <div class="quiz-toolbar card">
+          <div class="quiz-sources" role="group" aria-label="抽题范围">
+            <button class="quiz-chip ${quizState.source === 'wrong' ? 'active' : ''}" data-act="quiz-source" data-source="wrong">错题抽题 · ${wrongLeft}</button>
+            <button class="quiz-chip ${quizState.source === 'all' ? 'active' : ''}" data-act="quiz-source" data-source="all">全部练习 · ${totalTasks}</button>
+          </div>
+          <div class="quiz-score">本次已通过 <b>${quizState.done}</b> 题</div>
+          <button class="btn btn-primary btn-sm" data-act="quiz-next" ${pool.length ? '' : 'disabled'}>换一题 ↻</button>
+        </div>
+        ${ctx ? `
+          <div class="quiz-context"><span class="pill pill-lock">${ctx.chapter.num}</span><span class="pill">${esc(ctx.chapter.title)}</span><span class="quiz-context-note">${pool.length} 道题可抽</span></div>
+          <div class="quiz-task">${renderTask(ctx.task, { index: 1 })}</div>
+        ` : `<div class="empty-state card"><div>✓</div><h2>${quizState.source === 'wrong' ? '错题本已经清空' : '暂时没有可抽的练习题'}</h2><p>${quizState.source === 'wrong' ? '所有错题都通过了。可以切到「全部练习」继续随机巩固。' : '课程里还没有可判题的练习。'}</p><button class="btn btn-primary" data-act="quiz-source" data-source="all">去全部练习抽题 →</button></div>`}
+      </main>
+    </div>`;
+  bindEditorEvents();
+  bindCommonEvents();
+}
+
 function renderStats() {
   setNavActive('stats');
   document.title = '学习统计 · 小白学 Python';
@@ -1510,6 +1910,10 @@ function renderStats() {
   const passed = activity.reduce((n, d) => n + d.passes, 0);
   const failed = activity.reduce((n, d) => n + d.fails, 0);
   const accuracy = passed + failed ? Math.round((passed / (passed + failed)) * 100) : 0;
+  const calendar = studyCalendar(28);
+  const weakest = boards
+    .map(b => ({ name: b.name, done: b.chapters.filter(isChapterDone).length, total: b.chapters.length, pct: Math.round((b.chapters.filter(isChapterDone).length / b.chapters.length) * 100) }))
+    .sort((a, b) => a.pct - b.pct)[0];
 
   view.innerHTML = `
     <div class="dash-shell">
@@ -1539,8 +1943,26 @@ function renderStats() {
           <div class="stat-card"><span>近 7 天判题正确率</span><b>${accuracy}<small>%</small></b><i>${passed} 通过 / ${failed} 失败</i></div>
         </div>
 
+        ${isBeta() ? `
+        <div class="insight-strip">
+          <div class="insight-card"><span>28 天累计通过</span><b>${calendar.totals.passes}</b><i>运行 ${calendar.totals.runs} 次</i></div>
+          <div class="insight-card"><span>学习活跃天数</span><b>${calendar.activeDays}<small> / 28</small></b><i>连续 ${streak} 天</i></div>
+          <div class="insight-card"><span>单日最高练习</span><b>${calendar.bestDay.total}</b><i>${calendar.bestDay.key ? calendar.bestDay.key.slice(5) : '还没有记录'}</i></div>
+          <div class="insight-card"><span>最薄弱板块</span><b class="insight-name">${esc(weakest.name)}</b><i>${weakest.done}/${weakest.total} 节 · ${weakest.pct}%</i></div>
+        </div>
+
+        <section class="dash-card card calendar-card">
+          <div class="dash-card-head"><h2>学习日历</h2><span>最近 28 天 · 运行 / 通过 / 失败都计入</span></div>
+          <div class="calendar-weekdays">${['一','二','三','四','五','六','日'].map(x => `<span>${x}</span>`).join('')}</div>
+          <div class="calendar-grid">
+            ${calendar.series.map(d => `<div class="calendar-cell lv-${calendarLevel(d.total, calendar.max)}" title="${d.key}：运行 ${d.runs} / 通过 ${d.passes} / 失败 ${d.fails}"><span>${Number(d.key.slice(8))}</span></div>`).join('')}
+          </div>
+          <div class="calendar-legend"><span>少</span><i class="lv-0"></i><i class="lv-1"></i><i class="lv-2"></i><i class="lv-3"></i><i class="lv-4"></i><span>多</span><em>今天 ${calendar.series[calendar.series.length - 1].total} 次操作</em></div>
+        </section>
+        ` : ''}
+
         <section class="dash-card card">
-          <div class="dash-card-head"><h2>五大板块进度</h2><span>按章节通关数计算</span></div>
+          <div class="dash-card-head"><h2>五大板块进度</h2><span>按通关章节数计算</span></div>
           <div class="board-bars">
             ${boards.map(b => {
               const d = b.chapters.filter(isChapterDone).length;
@@ -1592,8 +2014,44 @@ function renderStats() {
 function renderWrongBook() {
   setNavActive('wrong');
   document.title = '错题本 · 小白学 Python';
+  const all = progress.wrongList(true);
   const list = progress.wrongList();
-  const resolved = progress.wrongList(true).filter(w => w.resolved).length;
+  const resolvedCount = all.filter(w => w.resolved).length;
+  let visible = all;
+  if (isBeta()) {
+    visible = all.filter(w => {
+      const ctx = findTaskContext(w.id);
+      if (!ctx) return false;
+      if (wrongView.board !== 'all' && ctx.chapter.board !== wrongView.board) return false;
+      if (!wrongView.showResolved && w.resolved) return false;
+      return true;
+    });
+    visible.sort((a, b) => wrongView.sort === 'count'
+      ? (b.count - a.count) || (b.lastAt - a.lastAt)
+      : (b.lastAt - a.lastAt));
+  } else {
+    visible = all.filter(w => !w.resolved).sort((a, b) => b.lastAt - a.lastAt);
+  }
+  const betaBar = isBeta() ? `
+    <div class="wrong-toolbar card">
+      <div class="wrong-toolbar-row">
+        <label>板块
+          <select data-wrong-board>
+            <option value="all" ${wrongView.board === 'all' ? 'selected' : ''}>全部板块</option>
+            ${boards.map(b => `<option value="${b.id}" ${wrongView.board === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}
+          </select>
+        </label>
+        <label>排序
+          <select data-wrong-sort>
+            <option value="recent" ${wrongView.sort === 'recent' ? 'selected' : ''}>最近出错</option>
+            <option value="count" ${wrongView.sort === 'count' ? 'selected' : ''}>错误次数</option>
+          </select>
+        </label>
+        <button class="quiz-chip ${wrongView.showResolved ? 'active' : ''}" data-act="wrong-show-resolved">${wrongView.showResolved ? '✓ 显示已解决' : '显示已解决'}</button>
+        <span class="wrong-toolbar-count">${visible.length} / ${all.length} 道</span>
+        <button class="btn btn-primary btn-sm" data-act="quiz-from-wrong" ${list.length ? '' : 'disabled'}>随机刷错题 →</button>
+      </div>
+    </div>` : '';
   view.innerHTML = `
     <div class="dash-shell">
       <div class="lesson-toolbar">
@@ -1604,21 +2062,23 @@ function renderWrongBook() {
       <main class="dash-main">
         <div class="dash-head">
           <div><div class="crumb">针对性复习</div><h1>错题本</h1>
-          <p>提交判题失败会自动收进来；在同一道题上通过后自动标记为已解决。共 ${list.length} 道待解决${resolved ? `，另有 ${resolved} 道已解决` : ''}。</p></div>
-          <div class="dash-actions"><a class="btn btn-sm" href="#/stats">看统计</a><a class="btn btn-primary btn-sm" href="#/lesson/${firstUnfinished().id}">继续学习</a></div>
+          <p>提交判题失败会自动收进来；在同一道题上通过后自动标记为已解决。共 ${list.length} 道待解决${resolvedCount ? `，另有 ${resolvedCount} 道已解决` : ''}。</p></div>
+          <div class="dash-actions">${isBeta() ? '<a class="btn btn-sm" href="#/quiz">随机刷题</a>' : ''}<a class="btn btn-sm" href="#/stats">看统计</a><a class="btn btn-primary btn-sm" href="#/lesson/${firstUnfinished().id}">继续学习</a></div>
         </div>
-        ${list.length ? `<div class="wrong-list">${list.map(w => {
+        ${betaBar}
+        ${visible.length ? `<div class="wrong-list">${visible.map(w => {
           const ctx = findTaskContext(w.id);
           if (!ctx) return '';
-          return `<div class="wrong-card card">
+          const isResolved = !!w.resolved;
+          return `<div class="wrong-card card ${isResolved ? 'is-resolved' : ''}">
             <div class="wrong-main">
-              <div class="wrong-top"><span class="pill pill-lock">${ctx.chapter.num}</span><span class="pill">${ctx.chapter.title}</span><b>${ctx.task.title}</b></div>
+              <div class="wrong-top"><span class="pill pill-lock">${ctx.chapter.num}</span><span class="pill">${ctx.chapter.title}</span><b>${ctx.task.title}</b>${w.count >= 3 && !isResolved ? '<span class="pill pill-warn">高频错题</span>' : ''}${isResolved ? '<span class="pill pill-done">✓ 已解决</span>' : ''}</div>
               <div class="wrong-msg">${esc(w.message || '上次判题未通过')}</div>
-              <div class="wrong-meta">错 ${w.count} 次 · 最近 ${shortDate(w.lastAt)}</div>
+              <div class="wrong-meta">错 ${w.count} 次 · 最近 ${shortDate(w.lastAt)}${isResolved && w.resolvedAt ? ` · 解决于 ${shortDate(w.resolvedAt)}` : ''}</div>
             </div>
-            <div class="wrong-actions"><a class="btn btn-primary btn-sm" href="#/lesson/${ctx.chapter.id}?task=${ctx.task.id}">去重做 →</a></div>
+            <div class="wrong-actions">${isBeta() && !isResolved ? `<button class="btn btn-sm" data-act="resolve-wrong" data-task="${w.id}">标记已解决</button>` : ''}<a class="btn btn-primary btn-sm" href="#/lesson/${ctx.chapter.id}?task=${ctx.task.id}">去重做 →</a></div>
           </div>`;
-        }).join('')}</div>` : `<div class="empty-state card"><div>✓</div><h2>错题本是空的</h2><p>做题时判题失败会自动记录；通过后自动解决。继续去学下一节吧。</p><a class="btn btn-primary" href="#/lesson/${firstUnfinished().id}">去学习 →</a></div>`}
+        }).join('')}</div>` : `<div class="empty-state card"><div>✓</div><h2>${isBeta() && all.length ? '当前筛选下没有错题' : '错题本是空的'}</h2><p>${isBeta() && all.length ? '换个板块，或打开「显示已解决」看看历史记录。' : '做题时判题失败会自动记录；通过后自动解决。继续去学下一节吧。'}</p><a class="btn btn-primary" href="#/lesson/${firstUnfinished().id}">去学习 →</a></div>`}
       </main>
     </div>`;
   bindCommonEvents();
@@ -1914,7 +2374,7 @@ function route(force) {
   const hash = location.hash || '#/';
   stopExamTimer();
   updateHeaderProgress();
-  setNavActive(hash === '#/about' ? 'about' : (hash.startsWith('#/lesson') ? 'lesson' : (hash.startsWith('#/stats') ? 'stats' : (hash.startsWith('#/wrong') ? 'wrong' : (hash.startsWith('#/notes') ? 'notes' : (hash.startsWith('#/exam') ? 'exams' : 'home'))))));
+  setNavActive(hash === '#/about' ? 'about' : (hash.startsWith('#/lesson') ? 'lesson' : (hash.startsWith('#/stats') ? 'stats' : (hash.startsWith('#/wrong') ? 'wrong' : (hash.startsWith('#/notes') ? 'notes' : (hash.startsWith('#/exam') ? 'exams' : (hash.startsWith('#/quiz') ? 'quiz' : 'home')))))));
   document.querySelectorAll('.site-nav a[data-nav="lesson"]').forEach(a => {
     a.href = '#/lesson/' + firstUnfinished().id;
   });
@@ -1951,6 +2411,7 @@ function route(force) {
     }
     return;
   }
+  if (hash === '#/quiz') { renderQuiz(); window.scrollTo({ top: 0 }); return; }
   if (hash === '#/stats') { renderStats(); window.scrollTo({ top: 0 }); return; }
   if (hash === '#/wrong') { renderWrongBook(); window.scrollTo({ top: 0 }); return; }
   if (hash === '#/notes') { renderNotes(); window.scrollTo({ top: 0 }); return; }
@@ -1999,6 +2460,7 @@ setStatusHandler((s, pkg) => {
   }
 });
 
+applyChannel();
 route();
-// 稍后预热 Python 环境，让第一次点击「运行」尽量快
-setTimeout(() => warmup(), 1800);
+// Python 运行时严格按需加载：只有用户点击「运行 / 提交判题」才会启动 Worker 和 Pyodide
+if (isBeta()) initPWA(); else disablePWA();

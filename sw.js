@@ -1,0 +1,213 @@
+/* 小白学 Python · Beta 离线 Service Worker
+   缓存站点外壳，并按需缓存 Pyodide 核心运行时与课程依赖。
+   只有 Beta 频道会注册本文件；稳定版不注册 Service Worker。 */
+const CACHE = 'pycourse-beta-v1.3.0-beta.2';
+const PY_VERSION = 'v0.26.4';
+const PY_BASE = `https://gcore.jsdelivr.net/pyodide/${PY_VERSION}/full/`;
+const SHELL = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './assets/css/style.css',
+  './assets/css/mobile.css',
+  './assets/js/app.js',
+  './assets/js/highlight.js',
+  './assets/js/native.js',
+  './assets/js/progress.js',
+  './assets/js/pyRunner.js',
+  './assets/js/pyWorker.js',
+  './assets/icons/icon-192.svg',
+  './assets/icons/icon-512.svg',
+  './content/curriculum.js',
+  './content/basic.js',
+  './content/advanced.js',
+  './content/engineering.js',
+  './content/crawler.js',
+  './content/data.js',
+  './content/exams.js',
+  './LICENSE'
+];
+const CORE = [
+  'pyodide.js',
+  'pyodide.asm.js',
+  'pyodide.asm.wasm',
+  'python_stdlib.zip',
+  'pyodide-lock.json'
+];
+let offlineJob = null;
+
+function absolute(path) {
+  return new URL(path, self.registration.scope).toString();
+}
+
+async function cacheOne(cache, url) {
+  const request = new Request(url, { mode: 'cors', credentials: 'omit' });
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetch(request, { cache: 'reload' });
+  if (!response || (!response.ok && response.type !== 'opaque')) {
+    throw new Error(`${response ? response.status : 'no response'} ${url}`);
+  }
+  await cache.put(request, response.clone());
+  return response;
+}
+
+async function cacheStats() {
+  const cache = await caches.open(CACHE);
+  const keys = await cache.keys();
+  const runtimeCount = keys.filter(key => key.url.includes('jsdelivr.net') && key.url.includes('/pyodide/')).length;
+  return { count: keys.length, runtimeCount };
+}
+
+async function notifyAll(message) {
+  const clients = await self.clients.matchAll({ includeUncontrolled: true, type: 'window' });
+  clients.forEach(client => client.postMessage(message));
+}
+
+async function collectPackageUrls() {
+  const urls = new Set();
+  try {
+    const lockUrl = PY_BASE + 'pyodide-lock.json';
+    const lock = await fetch(lockUrl, { cache: 'reload' }).then(r => {
+      if (!r.ok) throw new Error('lock ' + r.status);
+      return r.json();
+    });
+    const packages = lock.packages || {};
+    const visited = new Set();
+    const visit = (name) => {
+      if (!name || visited.has(name)) return;
+      visited.add(name);
+      const info = packages[name];
+      if (!info) return;
+      if (info.file_name) urls.add(PY_BASE + info.file_name);
+      (info.depends || []).forEach(visit);
+    };
+    ['pandas', 'beautifulsoup4', 'micropip'].forEach(visit);
+  } catch (e) {
+    console.warn('读取 Pyodide 依赖清单失败：', e);
+  }
+  return [...urls];
+}
+
+async function precacheOffline() {
+  if (offlineJob) return offlineJob;
+  offlineJob = (async () => {
+    const cache = await caches.open(CACHE);
+    const coreUrls = CORE.map(name => PY_BASE + name);
+    const packageUrls = await collectPackageUrls();
+    const urls = [...new Set([...coreUrls, ...packageUrls])];
+    let done = 0;
+    let failed = 0;
+    await notifyAll({ type: 'OFFLINE_PROGRESS', done, total: urls.length, label: `准备离线包：共 ${urls.length} 个文件` });
+    for (const url of urls) {
+      try {
+        await cacheOne(cache, url);
+      } catch (e) {
+        failed += 1;
+        console.warn('离线缓存失败：', url, e);
+      }
+      done += 1;
+      if (done % 4 === 0 || done === urls.length) {
+        await notifyAll({ type: 'OFFLINE_PROGRESS', done, total: urls.length, label: `正在下载离线包 ${done}/${urls.length}` });
+      }
+    }
+    const stats = await cacheStats();
+    await notifyAll({
+      type: 'OFFLINE_DONE',
+      count: stats.count,
+      runtimeCount: stats.runtimeCount,
+      failed,
+      error: failed ? `${failed} 个文件下载失败` : ''
+    });
+  })().finally(() => { offlineJob = null; });
+  return offlineJob;
+}
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await Promise.allSettled(SHELL.map(item => cacheOne(cache, absolute(item))));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith('pycourse-') && key !== CACHE).map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('message', event => {
+  const msg = event.data || {};
+  if (msg.type === 'CACHE_STATUS') {
+    event.waitUntil((async () => {
+      const stats = await cacheStats();
+      const payload = { type: 'CACHE_STATUS', count: stats.count, runtimeCount: stats.runtimeCount };
+      if (event.source) event.source.postMessage(payload);
+      else notifyAll(payload);
+    })());
+  }
+  if (msg.type === 'PRECACHE_OFFLINE') {
+    event.waitUntil(precacheOffline());
+  }
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+
+  if (url.origin === self.location.origin) {
+    if (request.mode === 'navigate') {
+      event.respondWith((async () => {
+        try {
+          const fresh = await fetch(request);
+          const cache = await caches.open(CACHE);
+          cache.put(absolute('./index.html'), fresh.clone()).catch(() => {});
+          return fresh;
+        } catch (e) {
+          return (await caches.match(absolute('./index.html'))) || (await caches.match(absolute('./'))) || new Response('离线缓存尚未准备好，请联网后重试。', {
+            status: 503,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+          });
+        }
+      })());
+      return;
+    }
+    if (url.pathname.endsWith('/sw.js')) return;
+    event.respondWith((async () => {
+      const cached = await caches.match(request);
+      const network = fetch(request).then(response => {
+        if (response && response.ok) {
+          caches.open(CACHE).then(cache => cache.put(request, response.clone())).catch(() => {});
+        }
+        return response;
+      }).catch(() => null);
+      if (cached) {
+        event.waitUntil(network);
+        return cached;
+      }
+      return (await network) || new Response('资源尚未缓存', { status: 503 });
+    })());
+    return;
+  }
+
+  if (url.hostname.endsWith('jsdelivr.net') && url.pathname.includes('/pyodide/')) {
+    event.respondWith((async () => {
+      const cached = await caches.match(request);
+      if (cached) return cached;
+      try {
+        const response = await fetch(request);
+        if (response && (response.ok || response.type === 'opaque')) {
+          const cache = await caches.open(CACHE);
+          cache.put(request, response.clone()).catch(() => {});
+        }
+        return response;
+      } catch (e) {
+        return new Response('Pyodide 资源未缓存，联网后重试', { status: 503 });
+      }
+    })());
+  }
+});
