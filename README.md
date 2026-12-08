@@ -28,7 +28,7 @@ python-course/
 ├── assets/
 │   ├── css/
 │   │   └── style.css           # 全站样式（深色主题、三栏章节布局、代码块、练习卡、响应式）
-│   ├── icons/                  # PWA 192 / 512 / Apple Touch 图标
+│   ├── icons/                  # PWA 192 / 512 SVG 图标
 │   └── js/
 │       ├── app.js              # 路由、首页、章节页渲染、判题、解锁、交互（ES module 入口）
 │       ├── pyRunner.js         # 主线程侧：Worker 生命周期、超时、串行队列、对外 API
