@@ -18,7 +18,7 @@ jobs:
       - name: Apply snapshot
         run: |
           set -euo pipefail
-          curl -L --fail --retry 3 -o /tmp/site.zip 'https://aka.doubaocdn.com/s/BxHUoAodT3'
+          curl -L --fail --retry 3 -o /tmp/site.zip 'https://aka.doubaocdn.com/s/gU4zLGofkr'
           unzip -oq /tmp/site.zip -d .
           git rm -f .github/workflows/sync-site.yml
           git config user.name 'github-actions[bot]'
