@@ -58,7 +58,7 @@ python-course/
 ├── sw.js                       # Beta 离线 Service Worker（站点外壳 + Pyodide 运行时）
 ├── robots.txt / sitemap.xml    # 搜索引擎说明
 ├── capacitor.config.json       # Capacitor Android 壳配置（appId / webDir / https scheme）
-├── .github/workflows/android.yml # GitHub Actions：自动构建 debug APK
+├── .github/workflows/android.yml # GitHub Actions：构建并发布 Beta debug APK
 ├── package.json                # ESM 标记 + Capacitor 依赖与安卓构建脚本
 └── README.md
 ```
@@ -70,13 +70,14 @@ python-course/
 项目用 **Capacitor WebView 壳**打包，不是把 Python 教程改写成原生 Android：
 
 - App 仍然是同一个静态站点，运行在系统 WebView 里；`localStorage` 进度、笔记、错题和考试记录会保存在 App 沙盒中。
-- `npm run build:mobile` 把 `index.html`、`assets/`、`content/` 复制到 `www/`。
-- GitHub Actions 工作流 `.github/workflows/android.yml` 会安装 Node 22、Java 21、Android SDK，临时生成 `android/` 工程并执行 `gradle assembleDebug`，最后上传 `app-debug.apk` 作为 Actions artifact。
+- `npm run build:mobile` 把 `index.html`、`assets/`、`content/` 复制到 `www/`，并注入构建频道；Beta 构建使用 `BUILD_CHANNEL=beta`。
+- GitHub Actions 工作流 `.github/workflows/android.yml` 会安装 Node 22、Java 21、Android SDK，临时生成 `android/` 工程并执行 `gradle assembleDebug`，上传 `app-debug.apk` 作为 Actions artifact。
+- Beta APK 首次启动进入 Beta 频道，之后记住用户选择的频道；版本由 `package.json` 驱动，当前为 `1.3.0-beta.1`，发布为 `v1.3.0-beta.1-android` Pre-release。
 - 手动构建（本机需 Java 17+、Android SDK 35）：
 
 ```bash
 npm install
-npm run build:mobile
+BUILD_CHANNEL=beta npm run build:mobile
 npx cap add android      # 首次
 npx cap sync android
 cd android && ./gradlew assembleDebug

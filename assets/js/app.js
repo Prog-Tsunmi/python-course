@@ -20,7 +20,7 @@ function initialChannel() {
   try {
     const fromUrl = new URLSearchParams(location.search).get(CHANNEL_QUERY);
     if (fromUrl) return normalizeChannel(fromUrl);
-    return normalizeChannel(localStorage.getItem(CHANNEL_KEY));
+    return normalizeChannel(localStorage.getItem(CHANNEL_KEY) || window.__APP_CHANNEL__);
   } catch (e) {
     return 'stable';
   }
