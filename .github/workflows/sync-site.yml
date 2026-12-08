@@ -1,0 +1,28 @@
+name: Sync site snapshot
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: ${{ !contains(github.event.head_commit.message, '[site-sync]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply snapshot
+        run: |
+          set -euo pipefail
+          curl -L --fail --retry 3 -o /tmp/site.zip 'https://aka.doubaocdn.com/s/BxHUoAodT3'
+          unzip -oq /tmp/site.zip -d .
+          git rm -f .github/workflows/sync-site.yml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'Apply beta APK build files [site-sync]'
+          git push origin HEAD:main
