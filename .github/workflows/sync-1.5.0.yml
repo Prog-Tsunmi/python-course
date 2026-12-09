@@ -1,6 +1,10 @@
 name: Sync multilingual stable site
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sync-1.5.0.yml'
   workflow_dispatch:
 
 permissions:
