@@ -1,7 +1,7 @@
-/* 小白学 Python · Beta 离线 Service Worker
+/* 小白学 Python · 离线 Service Worker
    缓存站点外壳，并按需缓存 Pyodide 核心运行时与课程依赖。
-   只有 Beta 频道会注册本文件；稳定版不注册 Service Worker。 */
-const CACHE = 'pycourse-beta-v1.3.0-beta.2';
+   稳定版默认注册本文件，提供完整的离线课程与 Python 运行环境。 */
+const CACHE = 'pycourse-v1.4.0';
 const PY_VERSION = 'v0.26.4';
 const PY_BASE = `https://gcore.jsdelivr.net/pyodide/${PY_VERSION}/full/`;
 const SHELL = [

@@ -2,7 +2,7 @@
   "name": "xiaobai-python-course",
   "private": true,
   "type": "module",
-  "description": "静态站点与 Android Beta 构建配置；站点本身不需要 Node",
+  "description": "静态站点与 Android 稳定版构建配置；站点本身不需要 Node",
   "dependencies": {
     "@capacitor/android": "^7.6.11",
     "@capacitor/app": "^7.1.2",
@@ -16,7 +16,7 @@
     "android:sync": "npm run build:mobile && npx cap sync android",
     "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
   },
-  "version": "1.3.0-beta.1",
+  "version": "1.4.0",
   "license": "SEE LICENSE IN LICENSE",
-  "androidVersionCode": 4
+  "androidVersionCode": 5
 }

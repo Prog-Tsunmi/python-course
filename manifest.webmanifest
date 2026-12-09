@@ -4,7 +4,7 @@
   "short_name": "小白学 Python",
   "description": "54 节 Python 闯关课程、117 道自动判题练习，支持离线运行。",
   "lang": "zh-CN",
-  "start_url": "./?channel=beta&source=pwa",
+  "start_url": "./?source=pwa",
   "scope": "./",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone"],
@@ -17,8 +17,8 @@
     { "src": "assets/icons/icon-512.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any maskable" }
   ],
   "shortcuts": [
-    { "name": "继续学习", "short_name": "继续", "url": "./?channel=beta#/lesson/basic01" },
-    { "name": "随机刷题", "short_name": "刷题", "url": "./?channel=beta#/quiz" },
-    { "name": "错题本", "short_name": "错题", "url": "./?channel=beta#/wrong" }
+    { "name": "继续学习", "short_name": "继续", "url": "./#/lesson/basic01" },
+    { "name": "随机刷题", "short_name": "刷题", "url": "./#/quiz" },
+    { "name": "错题本", "short_name": "错题", "url": "./#/wrong" }
   ]
 }

@@ -6,13 +6,15 @@
 
 站点内置「使用说明」页（`#/about`），用一句话讲清怎么判题、怎么解锁、有哪些限制。
 
-## 稳定版 / Beta
+## 稳定版功能
 
-站点内置两个频道，共用同一份学习进度：
+站点在 1.4.0 起只保留一个稳定版，不再提供 Beta 频道切换，原 Beta 功能全部转为默认能力：
 
-- **稳定版（默认）**：只保留已验证功能，不注册 Service Worker，不自动加载 Pyodide。
-- **Beta**：完整离线 PWA、随机刷题、错题筛选、28 天学习日历。属于预发布测试，新增功能可能继续调整。
-- 可通过 URL `?channel=stable` / `?channel=beta` 直接进入，也可在页头或页脚切换。
+- 完整离线 PWA：缓存站点外壳、Pyodide 核心与课程依赖，断网也能打开课程并运行 Python。
+- 随机刷题：可从「未解决错题」或「全部练习」抽题，支持换一题并累计本次通过数。
+- 错题本强化：按板块筛选、按最近出错或错误次数排序、显示已解决记录、手动标记已解决。
+- 学习统计增强：28 天累计通过、活跃天数、单日最高练习、最薄弱板块，以及 28 天学习日历。
+- 学习进度仍然只存在本机浏览器，不注册账号、不上传服务器；Python 运行时按需加载。
 
 安全与 SEO 加固：CSP 限制脚本/连接来源、HTTPS 升级、页面用途与版权声明、`robots.txt`、`sitemap.xml`、标准 meta 描述。Pyodide 严格在用户点击「运行 / 提交判题」后才加载。
 
@@ -49,16 +51,16 @@ python-course/
 │   ├── browser-test.py         # Playwright 端到端测试（首页/判题/解锁/刷新/草稿）
 │   ├── check-exams.mjs         # 代码匹配测试：考试题引用、板块归属、结业覆盖
 │   ├── feature-test.py         # 新功能端到端测试（模式/笔记/错题/统计/复习卡/考试/导入导出）
-│   ├── beta-test.py            # 稳定/Beta 频道、CSP、离线包、断网 Python、刷题与日历测试
+│   ├── stable-test.py          # 稳定版 PWA、CSP、离线包、断网 Python、刷题与日历测试
 │   ├── dump-blocks.mjs         # 把可运行的示例代码块导出成 /tmp/blocks.json
 │   ├── run-blocks.py           # 批量执行全部示例代码块
 │   ├── check-blocks.py         # 在浏览器里逐块比对实际输出与静态参考输出
 │   └── build-mobile.mjs        # 把站点复制到 www/，供 Capacitor 打包
-├── manifest.webmanifest        # PWA 清单（Beta 安装、独立窗口）
-├── sw.js                       # Beta 离线 Service Worker（站点外壳 + Pyodide 运行时）
+├── manifest.webmanifest        # PWA 清单（稳定版安装、独立窗口）
+├── sw.js                       # 离线 Service Worker（站点外壳 + Pyodide 运行时）
 ├── robots.txt / sitemap.xml    # 搜索引擎说明
 ├── capacitor.config.json       # Capacitor Android 壳配置（appId / webDir / https scheme）
-├── .github/workflows/android.yml # GitHub Actions：构建并发布 Beta debug APK
+├── .github/workflows/android.yml # GitHub Actions：构建并发布稳定版 debug APK
 ├── package.json                # ESM 标记 + Capacitor 依赖与安卓构建脚本
 └── README.md
 ```
@@ -70,14 +72,14 @@ python-course/
 项目用 **Capacitor WebView 壳**打包，不是把 Python 教程改写成原生 Android：
 
 - App 仍然是同一个静态站点，运行在系统 WebView 里；`localStorage` 进度、笔记、错题和考试记录会保存在 App 沙盒中。
-- `npm run build:mobile` 把 `index.html`、`assets/`、`content/` 复制到 `www/`，并注入构建频道；Beta 构建使用 `BUILD_CHANNEL=beta`。
+- `npm run build:mobile` 把 `index.html`、`assets/`、`content/` 复制到 `www/`，不注入任何频道变量。
 - GitHub Actions 工作流 `.github/workflows/android.yml` 会安装 Node 22、Java 21、Android SDK，临时生成 `android/` 工程并执行 `gradle assembleDebug`，上传 `app-debug.apk` 作为 Actions artifact。
-- Beta APK 首次启动进入 Beta 频道，之后记住用户选择的频道；版本由 `package.json` 驱动，当前为 `1.3.0-beta.1`，发布为 `v1.3.0-beta.1-android` Pre-release。
+- APK 与网站同源同功能，首次启动即进入稳定版；版本由 `package.json` 驱动，当前为 `1.4.0`，发布为 `v1.4.0-android`。
 - 手动构建（本机需 Java 17+、Android SDK 35）：
 
 ```bash
 npm install
-BUILD_CHANNEL=beta npm run build:mobile
+npm run build:mobile
 npx cap add android      # 首次
 npx cap sync android
 cd android && ./gradlew assembleDebug

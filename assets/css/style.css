@@ -769,31 +769,20 @@ a:focus-visible,button:focus-visible,.sb-item:focus-visible{outline:2px solid va
   .site-nav{display:none}
 }
 
-/* ---------- 稳定版 / Beta 频道 ---------- */
-.channel-switch,.footer-channel{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--line);border-radius:999px;background:rgba(15,23,43,.7)}
-.channel-switch button,.footer-channel button{
-  border:0;background:transparent;color:var(--fg-subtle);font-size:11px;line-height:1;
-  padding:5px 8px;border-radius:999px;cursor:pointer;font-family:var(--font-mono);letter-spacing:.02em;
-}
-.channel-switch button:hover,.footer-channel button:hover{color:var(--fg)}
-.channel-switch button.active,.footer-channel button.active{background:var(--accent-soft);color:var(--accent-strong)}
-.channel-switch button[data-channel-set="beta"].active{box-shadow:0 0 0 1px var(--accent-line) inset}
-.footer-channel{margin-left:2px;vertical-align:middle}
-.footer-channel button{font-size:10.5px;padding:4px 7px}
-html:not([data-channel="beta"]) [data-beta-only]{display:none}
-.beta-badge{flex:none;font-family:var(--font-mono);font-size:11px;color:var(--accent-strong);border:1px solid var(--accent-line);background:var(--accent-soft);border-radius:999px;padding:4px 9px}
+/* ---------- 稳定版标识 ---------- */
+.offline-badge{flex:none;font-family:var(--font-mono);font-size:11px;color:var(--accent-strong);border:1px solid var(--accent-line);background:var(--accent-soft);border-radius:999px;padding:4px 9px}
 
-/* ---------- Beta 首页离线卡 ---------- */
-.beta-home{margin:18px auto 0;max-width:1040px;padding:18px 22px;border-color:var(--accent-line);background:linear-gradient(135deg,rgba(0,210,148,.08),var(--surface) 52%)}
-.beta-home-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
-.beta-home-head h2{margin:3px 0 4px;color:var(--fg);font-size:18px}
-.beta-home-head p{margin:0;color:var(--fg-subtle);font-size:12.5px;line-height:1.7}
-.beta-home-head b[data-pwa-state]{color:var(--accent-strong)}
-.beta-home-summary{margin:12px 0 10px;color:var(--fg-muted);font-size:12px}
-.beta-home-actions{display:flex;gap:8px;flex-wrap:wrap}
-.beta-home-note{margin:10px 0 0;color:var(--fg-faint);font-size:11px;line-height:1.65}
+/* ---------- 首页离线卡 ---------- */
+.offline-home{margin:18px auto 0;max-width:1040px;padding:18px 22px;border-color:var(--accent-line);background:linear-gradient(135deg,rgba(0,210,148,.08),var(--surface) 52%)}
+.offline-home-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.offline-home-head h2{margin:3px 0 4px;color:var(--fg);font-size:18px}
+.offline-home-head p{margin:0;color:var(--fg-subtle);font-size:12.5px;line-height:1.7}
+.offline-home-head b[data-pwa-state]{color:var(--accent-strong)}
+.offline-home-summary{margin:12px 0 10px;color:var(--fg-muted);font-size:12px}
+.offline-home-actions{display:flex;gap:8px;flex-wrap:wrap}
+.offline-home-note{margin:10px 0 0;color:var(--fg-faint);font-size:11px;line-height:1.65}
 
-/* ---------- Beta 统计增强 ---------- */
+/* ---------- 统计增强 ---------- */
 .insight-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
 .insight-card{padding:13px 15px;border:1px solid var(--line);border-radius:var(--radius-sm);background:rgba(15,23,43,.7);display:flex;flex-direction:column;gap:2px;min-width:0}
 .insight-card span{font-size:11px;color:var(--fg-subtle)}
@@ -815,7 +804,7 @@ html:not([data-channel="beta"]) [data-beta-only]{display:none}
 .calendar-legend i.lv-1{background:rgba(0,210,148,.18)}.calendar-legend i.lv-2{background:rgba(0,210,148,.34)}.calendar-legend i.lv-3{background:rgba(0,210,148,.58)}.calendar-legend i.lv-4{background:var(--accent)}
 .calendar-legend em{margin-left:auto;font-style:normal;color:var(--fg-faint)}
 
-/* ---------- Beta 错题强化 ---------- */
+/* ---------- 错题强化 ---------- */
 .wrong-toolbar{padding:12px 16px;margin-bottom:12px;background:rgba(15,23,43,.7)}
 .wrong-toolbar-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--fg-subtle)}
 .wrong-toolbar-row label{display:flex;align-items:center;gap:5px}
@@ -826,7 +815,7 @@ html:not([data-channel="beta"]) [data-beta-only]{display:none}
 .wrong-card.is-resolved{opacity:.74;border-style:dashed}
 .pill-warn{border-color:rgba(252,187,0,.35);color:var(--warn);background:var(--warn-soft)}
 
-/* ---------- Beta 随机刷题 ---------- */
+/* ---------- 随机刷题 ---------- */
 .quiz-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;margin-bottom:12px}
 .quiz-sources{display:flex;gap:6px;flex-wrap:wrap}
 .quiz-score{font-size:11.5px;color:var(--fg-subtle);margin-left:auto}
@@ -834,15 +823,13 @@ html:not([data-channel="beta"]) [data-beta-only]{display:none}
 .quiz-context{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:2px 0 10px;font-size:12px;color:var(--fg-subtle)}
 .quiz-context-note{margin-left:auto;font-family:var(--font-mono);font-size:10.5px;color:var(--fg-faint)}
 .quiz-task{max-width:760px}
-.beta-gate{max-width:620px;margin:40px auto}
 
 @media(max-width:900px){
   .insight-strip{grid-template-columns:repeat(2,1fr)}
 }
 @media(max-width:720px){
-  .channel-switch{display:none}
-  .beta-home{padding:15px 16px}
-  .beta-home-head{flex-direction:column}
+  .offline-home{padding:15px 16px}
+  .offline-home-head{flex-direction:column}
   .insight-strip{grid-template-columns:repeat(2,1fr)}
   .calendar-cell{font-size:9px}
   .wrong-toolbar-row .wrong-toolbar-count{margin-left:0}
