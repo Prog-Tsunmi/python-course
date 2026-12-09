@@ -1,0 +1,37 @@
+name: Sync multilingual stable site
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Apply site snapshot
+        env:
+          ZIP_URL: https://aka.doubaocdn.com/s/DRz77fZmUI
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl -fL "$ZIP_URL" -o /tmp/site.zip
+          unzip -oq /tmp/site.zip -d .
+          rm -f .github/workflows/sync-1.5.0.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Publish multilingual stable site 1.5.0 [site-sync]"
+          git push origin main
+      - name: Trigger Pages build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api -X POST repos/Prog-Tsunmi/python-course/pages/builds || true
+      - name: Trigger APK build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run android.yml --ref main
