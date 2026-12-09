@@ -3,11 +3,6 @@
   "private": true,
   "type": "module",
   "description": "静态站点与 Android 稳定版构建配置；站点本身不需要 Node",
-  "homepage": "https://prog-tsunmi.github.io/python-course/",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/Prog-Tsunmi/python-course.git"
-  },
   "dependencies": {
     "@capacitor/android": "^7.6.11",
     "@capacitor/app": "^7.1.2",
@@ -23,5 +18,10 @@
   },
   "version": "1.4.0",
   "license": "SEE LICENSE IN LICENSE",
-  "androidVersionCode": 5
+  "androidVersionCode": 5,
+  "homepage": "https://prog-tsunmi.github.io/python-course/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Prog-Tsunmi/python-course.git"
+  }
 }

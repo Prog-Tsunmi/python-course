@@ -31,7 +31,7 @@ const pwaState = {
 };
 let swRegistration = null;
 let wrongView = { board: 'all', sort: 'recent', showResolved: false };
-let quizState = { source: 'wrong', taskId: null, done: 0, tried: 0 };
+let quizState = { source: 'all', taskId: null, done: 0, tried: 0 };
 
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();

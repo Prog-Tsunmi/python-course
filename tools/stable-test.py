@@ -70,6 +70,10 @@ with sync_playwright() as p:
     check('旧 ?channel=beta 链接回落稳定版', page.evaluate("document.documentElement.dataset.channel") == 'stable' and page.locator('[data-channel-set]').count() == 0)
     check('旧链接没有 Beta 功能锁', page.locator('.beta-gate, .beta-home').count() == 0 and '只在 Beta 频道开放' not in page.locator('body').inner_text())
 
+    # 新用户没有错题记录时，随机刷题默认也能抽到「全部练习」
+    page.goto(BASE + '/#/quiz', wait_until='load'); page.wait_for_timeout(500)
+    check('新用户随机刷题默认可用', page.locator('.quiz-task .task').count() == 1)
+
     # 错题强化
     seed(page)
     page.reload(wait_until='load'); page.wait_for_timeout(500)
