@@ -18,6 +18,12 @@
 <title>小白学 Python · 浏览器里就能跑</title>
 <meta name="description" content="从零基础到工程实践的 Python 闯关教程：54 节课程、117 道自动判题练习，浏览器本地运行，答对解锁下一节。">
 <link rel="canonical" href="https://prog-tsunmi.github.io/python-course/">
+<link rel="alternate" hreflang="zh-Hans" href="https://prog-tsunmi.github.io/python-course/">
+<link rel="alternate" hreflang="en" href="https://prog-tsunmi.github.io/python-course/?lang=en">
+<link rel="alternate" hreflang="fr" href="https://prog-tsunmi.github.io/python-course/?lang=fr">
+<link rel="alternate" hreflang="es" href="https://prog-tsunmi.github.io/python-course/?lang=es">
+<link rel="alternate" hreflang="zh-HK" href="https://prog-tsunmi.github.io/python-course/?lang=yue">
+<link rel="alternate" hreflang="x-default" href="https://prog-tsunmi.github.io/python-course/">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -48,6 +54,16 @@
       <span class="hp-track"><i id="hp-fill" style="width:0%"></i></span>
       <span class="hp-num" id="hp-num">0/0</span>
     </div>
+    <label class="lang-switch">
+      <span class="lang-globe" aria-hidden="true">🌐</span>
+      <select id="lang-select" aria-label="选择语言 / Language">
+        <option value="zh">中文</option>
+        <option value="en">English</option>
+        <option value="fr">Français</option>
+        <option value="es">Español</option>
+        <option value="yue">粵語</option>
+      </select>
+    </label>
     <div class="mobile-links"><a href="#/quiz">刷题</a><a href="#/stats">统计</a><a href="#/exams">考试</a><a class="mobile-about" href="#/about">说明</a></div>
   </header>
   <main id="view" class="view"></main>

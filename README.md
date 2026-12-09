@@ -6,6 +6,14 @@
 
 站点内置「使用说明」页（`#/about`），用一句话讲清怎么判题、怎么解锁、有哪些限制。
 
+## 多语言（1.5.0 起）
+
+站点内置简体中文、English、Français、Español、粵語五种界面语言。语言包在构建期固化到 `assets/i18n/*.js`，不在运行时调用在线翻译，离线 PWA、CSP 与隐私边界不变。
+
+- 切换方式：地址参数 `?lang=en|fr|es|yue`，或页面右上角语言选择器；选择会写入 `localStorage` 的 `pycourse.lang`。
+- 英文、法文、西班牙文由机器翻译生成，术语经过人工覆盖校正；粤语为香港繁体加粤语常用字词，属于“繁体书面粤语”，不是完整口语粤语。
+- 代码块、判题脚本、运行输出、输入框等不参与翻译；`PRE / CODE / TEXTAREA / INPUT` 等内容保持原样。
+
 ## 稳定版功能
 
 站点在 1.4.0 起只保留一个稳定版，不再提供 Beta 频道切换，原 Beta 功能全部转为默认能力：
@@ -31,8 +39,10 @@ python-course/
 │   ├── css/
 │   │   └── style.css           # 全站样式（深色主题、三栏章节布局、代码块、练习卡、响应式）
 │   ├── icons/                  # PWA 192 / 512 SVG 图标
+│   ├── i18n/                  # 五语言静态语言包（en / fr / es / yue）
 │   └── js/
 │       ├── app.js              # 路由、首页、章节页渲染、判题、解锁、交互（ES module 入口）
+│       ├── i18n.js             # 语言选择、静态字典加载、DOM/标题/属性本地化
 │       ├── pyRunner.js         # 主线程侧：Worker 生命周期、超时、串行队列、对外 API
 │       ├── pyWorker.js         # Web Worker 内：加载 Pyodide、执行代码与判题 harness
 │       ├── progress.js         # localStorage 进度层 v2（完成、草稿、笔记、错题、考试、活动、快照导入）

@@ -676,6 +676,7 @@ a:focus-visible,button:focus-visible,.sb-item:focus-visible{outline:2px solid va
 .activity-legend span{display:inline-flex;align-items:center;gap:5px}
 .activity-legend i{width:8px;height:8px;border-radius:2px;display:inline-block}
 .mini-exam-list,.mini-wrong-list{display:grid;gap:0}
+.mini-exam-list{grid-template-columns:minmax(0,1fr)}
 .mini-exam-row,.mini-wrong-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--fg-muted)}
 .mini-exam-row:last-child,.mini-wrong-row:last-child{border-bottom:0}
 .mini-exam-row span,.mini-wrong-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -835,4 +836,32 @@ a:focus-visible,button:focus-visible,.sb-item:focus-visible{outline:2px solid va
   .wrong-toolbar-row .wrong-toolbar-count{margin-left:0}
   .quiz-score{margin-left:0}
   .site-footer{gap:6px}
+}
+
+/* ---------- 语言切换 ---------- */
+.lang-switch{display:flex;align-items:center;gap:5px;flex:none}
+.lang-globe{font-size:13px;opacity:.75}
+.lang-switch select{
+  appearance:none;-webkit-appearance:none;
+  background:var(--raised);color:var(--fg);
+  border:1px solid var(--line-strong);border-radius:999px;
+  padding:5px 22px 5px 9px;font-size:12px;line-height:1.4;
+  background-image:linear-gradient(45deg,transparent 50%,var(--fg-subtle) 50%),linear-gradient(135deg,var(--fg-subtle) 50%,transparent 50%);
+  background-position:calc(100% - 12px) 52%,calc(100% - 7px) 52%;
+  background-size:5px 5px,5px 5px;background-repeat:no-repeat;
+  cursor:pointer;
+}
+.lang-switch select:focus{outline:2px solid var(--accent-line);outline-offset:2px}
+@media(max-width:560px){
+  :root{--header-h:104px}
+  .site-header{height:auto;flex-wrap:wrap;align-content:center;row-gap:4px;padding-bottom:4px}
+  .brand{flex:none}
+  .lang-switch{margin-left:auto}
+  .mobile-links{flex-basis:100%;min-width:0;overflow-x:auto;white-space:nowrap;justify-content:flex-end;padding-bottom:2px}
+  .mobile-links a{flex:none}
+}
+@media(max-width:720px){
+  .lang-switch{margin-left:auto}
+  .mobile-links{margin-left:0}
+  .lang-switch select{max-width:88px}
 }

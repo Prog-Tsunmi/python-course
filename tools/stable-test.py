@@ -6,7 +6,8 @@ import os
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get('BASE', 'http://127.0.0.1:8123')
-CACHE_NAME = 'pycourse-v1.4.0'
+import json
+CACHE_NAME = 'pycourse-v' + json.load(open(os.path.join(os.path.dirname(__file__), '..', 'package.json')))['version']
 checks = []
 
 def check(name, cond, detail=''):

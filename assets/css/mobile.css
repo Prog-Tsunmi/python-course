@@ -2,12 +2,13 @@
 #app{padding-bottom:env(safe-area-inset-bottom, 0px)}
 
 .site-header{
-  height:calc(var(--header-h) + env(safe-area-inset-top, 0px));
+  height:auto;
+  min-height:calc(var(--header-h) + env(safe-area-inset-top, 0px));
   padding-top:env(safe-area-inset-top, 0px);
 }
 
 @media (max-width:760px){
-  .site-header{padding:env(safe-area-inset-top, 0px) 14px 0}
+  .site-header{padding:env(safe-area-inset-top, 0px) 14px 4px}
 }
 
 .site-footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}

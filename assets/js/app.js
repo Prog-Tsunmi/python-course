@@ -3,6 +3,7 @@ import { exams, examById } from '../../content/exams.js';
 import { highlightPython } from './highlight.js';
 import { progress } from './progress.js';
 import { execute, ensurePackages, setStatusHandler } from './pyRunner.js';
+import { initI18n, setupLocalizer, t } from './i18n.js';
 
 const view = document.getElementById('view');
 const toastEl = document.getElementById('toast');
@@ -45,6 +46,7 @@ window.addEventListener('offline', () => { pwaState.offline = true; updatePwaUI(
 /* ============================== 基础工具 ============================== */
 
 function toast(msg, kind = '') {
+  msg = t(msg);
   toastEl.textContent = msg;
   toastEl.className = 'toast show' + (kind ? ' ' + kind : '');
   clearTimeout(toastTimer);
@@ -2364,6 +2366,8 @@ setStatusHandler((s, pkg) => {
   }
 });
 
+await initI18n();
+setupLocalizer();
 route();
 // 稳定版默认启用离线 PWA；Python 运行时仍严格按需加载，只有点击「运行 / 提交判题」才启动 Worker
 initPWA();
