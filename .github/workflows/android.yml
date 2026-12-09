@@ -48,9 +48,7 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Build beta web assets
-        env:
-          BUILD_CHANNEL: beta
+      - name: Build stable web assets
         run: npm run build:mobile
 
       - name: Sync or generate Android project
@@ -76,25 +74,25 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: python-course-beta-apk
+          name: python-course-stable-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish beta APK to GitHub Release
+      - name: Publish stable APK to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           VERSION=$(node -p "require('./package.json').version")
           TAG="v${VERSION}-android"
-          TITLE="小白学 Python · Beta APK（v${VERSION}）"
-          NOTES="Beta 频道 APK。包含离线 PWA、错题本筛选、随机刷题、学习统计与 28 天日历。Copyright (c) 2026 tsunmi. Licensed under the Tsunmi Source Available License v3.5: https://github.com/Prog-Tsunmi/About-Me/blob/main/LICENSE"
-          PRERELEASE=""
-          case "$VERSION" in *-*) PRERELEASE="--prerelease" ;; esac
+          TITLE="小白学 Python · Android APK（v${VERSION}）"
+          NOTES="稳定版 APK。包含完整离线 PWA、错题本筛选与已解决标记、随机刷题、学习统计与 28 天学习日历。Copyright (c) 2026 tsunmi. Licensed under the Tsunmi Source Available License v3.5: https://github.com/Prog-Tsunmi/About-Me/blob/main/LICENSE"
+          RELEASE_FLAGS="--latest"
+          case "$VERSION" in *-*) RELEASE_FLAGS="--prerelease" ;; esac
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           ASSET="python-course-${VERSION}-debug.apk"
           cp "$APK" "$ASSET"
           gh release view "$TAG" > /dev/null 2>&1 || \
-            gh release create "$TAG" --title "$TITLE" --notes "$NOTES" $PRERELEASE
+            gh release create "$TAG" --title "$TITLE" --notes "$NOTES" $RELEASE_FLAGS
           gh release upload "$TAG" "$ASSET" --clobber
