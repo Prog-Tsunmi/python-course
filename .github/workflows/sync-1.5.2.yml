@@ -14,11 +14,11 @@ jobs:
           fetch-depth: 0
       - name: Download and apply release snapshot
         run: |
-          curl -L --fail --retry 3 -o /tmp/sync.zip "https://aka.doubaocdn.com/s/gHy1b14XEc"
+          curl -L --fail --retry 3 -o /tmp/sync.zip "https://p26-flow-sign.byteimg.com/tos-cn-i-ik7evvg4ik/rc/pc/super_tool/920b12f9b8f3450faf2dc08f3a2c321f.zip?lk3s=8e244e95&rcl=2026121020155389C94583B2A4521EABAC&rrcfp=cb23d0ed&x-expires=1797510936&x-signature=5ewSDM8HM7ERQGIMv6KK3yj12Dk%3D"
           unzip -q -o /tmp/sync.zip -d .
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi
           git commit -m "Release 1.5.2: complete multilingual audit fixes"
-          git push origin main
+          git push origin HEAD:main
