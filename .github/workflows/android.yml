@@ -46,7 +46,7 @@ jobs:
           sdkmanager "platforms;android-35" "build-tools;35.0.0" > /dev/null
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build stable web assets
         run: npm run build:mobile
@@ -87,7 +87,7 @@ jobs:
           VERSION=$(node -p "require('./package.json').version")
           TAG="v${VERSION}-android"
           TITLE="小白学 Python · Android APK（v${VERSION}）"
-          NOTES="稳定版 APK。包含完整离线 PWA、错题本筛选与已解决标记、随机刷题、学习统计与 28 天学习日历。Copyright (c) 2026 tsunmi. Licensed under the Tsunmi Source Available License v3.5: https://github.com/Prog-Tsunmi/About-Me/blob/main/LICENSE"
+          NOTES="小白学 Python v${VERSION} 稳定版 APK：简体中文 / English / Français / Español / 粵語五语言，完整离线 PWA、54 节课程与 117 道自动判题、错题本、随机刷题、学习统计与 28 天日历。Copyright (c) 2026 tsunmi. Licensed under the Tsunmi Source Available License v3.5: https://github.com/Prog-Tsunmi/About-Me/blob/main/LICENSE"
           RELEASE_FLAGS="--latest"
           case "$VERSION" in *-*) RELEASE_FLAGS="--prerelease" ;; esac
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
