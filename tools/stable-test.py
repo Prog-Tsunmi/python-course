@@ -7,7 +7,9 @@ from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get('BASE', 'http://127.0.0.1:8123')
 import json
-CACHE_NAME = 'pycourse-v' + json.load(open(os.path.join(os.path.dirname(__file__), '..', 'package.json')))['version']
+PKG = json.load(open(os.path.join(os.path.dirname(__file__), '..', 'package.json')))
+VERSION = PKG['version']
+CACHE_NAME = 'pycourse-v' + VERSION
 checks = []
 
 def check(name, cond, detail=''):
@@ -54,12 +56,16 @@ with sync_playwright() as p:
     check('稳定版标记', page.evaluate("document.documentElement.dataset.channel") == 'stable')
     check('网站没有版本切换', page.locator('[data-channel-set]').count() == 0)
     check('首页显示离线能力卡', page.locator('.offline-home').count() == 1)
+    check('离线卡版本与 package.json 一致', page.locator('.offline-badge').inner_text().strip() == 'v' + VERSION, page.locator('.offline-badge').inner_text().strip())
     check('刷题导航默认可见', page.locator('a[data-nav="quiz"]').is_visible())
     check('稳定版注册 Service Worker', page.evaluate("navigator.serviceWorker.getRegistration().then(r => !!r)"))
     cache_keys = page.evaluate("caches.keys()")
     check('当前稳定版缓存已建立', CACHE_NAME in cache_keys, str(cache_keys))
     check('旧 Beta 缓存已清理', 'pycourse-beta-v1.3.0-beta.2' not in cache_keys, str(cache_keys))
     check('不自动加载 Pyodide', len(pyodide_requests) == 0, f'{len(pyodide_requests)} 个 Pyodide 请求')
+    page.goto(BASE + '/#/lesson/data1', wait_until='load'); page.wait_for_timeout(600)
+    check('打开含 pandas 的章节也不自动下载运行时', len(pyodide_requests) == 0, f'{len(pyodide_requests)} 个 Pyodide 请求')
+    page.goto(BASE + '/', wait_until='load'); page.wait_for_timeout(400)
     csp = page.evaluate("document.querySelector('meta[http-equiv=Content-Security-Policy]')?.content || ''")
     check('CSP 限制脚本来源', "script-src 'self'" in csp and 'jsdelivr.net' in csp)
     check('HTTPS 升级指令', 'upgrade-insecure-requests' in csp)

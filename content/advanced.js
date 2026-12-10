@@ -1780,12 +1780,12 @@ async def serial():
     t0 = time.perf_counter()
     r1 = await job("A", 0.3)
     r2 = await job("B", 0.3)
-    return [r1, r2], round(time.perf_counter() - t0, 2)
+    return [r1, r2], round(time.perf_counter() - t0, 1)
 
 async def concurrent():
     t0 = time.perf_counter()
     results = await asyncio.gather(job("A", 0.3), job("B", 0.3))
-    return list(results), round(time.perf_counter() - t0, 2)
+    return list(results), round(time.perf_counter() - t0, 1)
 
 print(await serial())
 print(await concurrent())`,

@@ -6,7 +6,7 @@
 
 站点内置「使用说明」页（`#/about`），用一句话讲清怎么判题、怎么解锁、有哪些限制。
 
-## 多语言（1.5.0 起）
+## 多语言（1.5.0 起，1.5.2 修复版）
 
 站点内置简体中文、English、Français、Español、粵語五种界面语言。语言包在构建期固化到 `assets/i18n/*.js`，不在运行时调用在线翻译，离线 PWA、CSP 与隐私边界不变。
 
@@ -84,15 +84,13 @@ python-course/
 - App 仍然是同一个静态站点，运行在系统 WebView 里；`localStorage` 进度、笔记、错题和考试记录会保存在 App 沙盒中。
 - `npm run build:mobile` 把 `index.html`、`assets/`、`content/` 复制到 `www/`，不注入任何频道变量。
 - GitHub Actions 工作流 `.github/workflows/android.yml` 会安装 Node 22、Java 21、Android SDK，临时生成 `android/` 工程并执行 `gradle assembleDebug`，上传 `app-debug.apk` 作为 Actions artifact。
-- APK 与网站同源同功能，首次启动即进入稳定版；版本由 `package.json` 驱动，当前为 `1.4.0`，发布为 `v1.4.0-android`。
+- APK 与网站同源同功能，首次启动即进入稳定版；版本由 `package.json` 驱动，当前为 `1.5.2`，发布为 `v1.5.2-android`；本机可用 `npm run android:apk` 一并完成网页同步、版本写入与 APK 构建。
 - 手动构建（本机需 Java 17+、Android SDK 35）：
 
 ```bash
 npm install
-npm run build:mobile
 npx cap add android      # 首次
-npx cap sync android
-cd android && ./gradlew assembleDebug
+npm run android:apk      # 同步网页、写入 versionCode/versionName、构建 debug APK
 # 产物：android/app/build/outputs/apk/debug/app-debug.apk
 ```
 

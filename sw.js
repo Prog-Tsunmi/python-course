@@ -1,7 +1,7 @@
 /* 小白学 Python · 离线 Service Worker
    缓存站点外壳，并按需缓存 Pyodide 核心运行时与课程依赖。
    稳定版默认注册本文件，提供完整的离线课程与 Python 运行环境。 */
-const CACHE = 'pycourse-v1.5.0';
+const CACHE = 'pycourse-v1.5.2';
 const PY_VERSION = 'v0.26.4';
 const PY_BASE = `https://gcore.jsdelivr.net/pyodide/${PY_VERSION}/full/`;
 const SHELL = [
@@ -168,8 +168,16 @@ self.addEventListener('fetch', event => {
       event.respondWith((async () => {
         try {
           const fresh = await fetch(request);
-          const cache = await caches.open(CACHE);
-          cache.put(absolute('./index.html'), fresh.clone()).catch(() => {});
+          // 先把响应交给页面，再把缓存写入挂到 waitUntil 上；既不拖慢首屏，也保证写入不被提前中断
+          if (fresh && fresh.ok) {
+            const copy = fresh.clone();
+            event.waitUntil((async () => {
+              try {
+                const cache = await caches.open(CACHE);
+                await cache.put(absolute('./index.html'), copy);
+              } catch (e) { console.warn('写入页面缓存失败：', e); }
+            })());
+          }
           return fresh;
         } catch (e) {
           return (await caches.match(absolute('./index.html'))) || (await caches.match(absolute('./'))) || new Response('离线缓存尚未准备好，请联网后重试。', {
@@ -183,9 +191,12 @@ self.addEventListener('fetch', event => {
     if (url.pathname.endsWith('/sw.js')) return;
     event.respondWith((async () => {
       const cached = await caches.match(request);
-      const network = fetch(request).then(response => {
+      const network = fetch(request).then(async response => {
         if (response && response.ok) {
-          caches.open(CACHE).then(cache => cache.put(request, response.clone())).catch(() => {});
+          try {
+            const cache = await caches.open(CACHE);
+            await cache.put(request, response.clone());
+          } catch (e) { console.warn('写入资源缓存失败：', e); }
         }
         return response;
       }).catch(() => null);

@@ -2,8 +2,8 @@ import { boards, chapters, chapterById, boardById, chapterIndex } from '../../co
 import { exams, examById } from '../../content/exams.js';
 import { highlightPython } from './highlight.js';
 import { progress } from './progress.js';
-import { execute, ensurePackages, setStatusHandler } from './pyRunner.js';
-import { initI18n, setupLocalizer, t } from './i18n.js';
+import { execute, setStatusHandler } from './pyRunner.js';
+import { initI18n, setupLocalizer, t, LANGS, getLang } from './i18n.js';
 
 const view = document.getElementById('view');
 const toastEl = document.getElementById('toast');
@@ -12,6 +12,8 @@ const hpNum = document.getElementById('hp-num');
 const codeStore = new Map();
 
 /* ============================== 站点版本 ============================== */
+// 与 package.json / sw.js 的缓存版本保持一致；版本号变化时同步更新这三处。
+const SITE_VERSION = '1.5.2';
 // 1.4.0 起取消 Beta 频道：原先的 Beta 功能全部转为稳定版默认能力。
 document.documentElement.dataset.channel = 'stable';
 
@@ -452,7 +454,7 @@ async function importProgress() {
 function openImportDialog(parsed, fileName) {
   const { counts, ignored } = parsed;
   const when = parsed.exportedAt ? new Date(parsed.exportedAt) : null;
-  const whenText = when && !isNaN(when) ? when.toLocaleString('zh-CN') : '未知时间';
+  const whenText = when && !isNaN(when) ? when.toLocaleString((LANGS[getLang()] || LANGS.zh).locale.replace('_', '-')) : '未知时间';
   const mask = document.createElement('div');
   mask.className = 'modal-mask';
   mask.innerHTML = `
@@ -514,7 +516,7 @@ function openImportDialog(parsed, fileName) {
     const draftsBox = mask.querySelector('#import-drafts');
     const notesBox = mask.querySelector('#import-notes');
     const includeDrafts = draftsBox ? draftsBox.checked : false;
-    const includeNotes = notesBox ? notesBox.checked : true;
+    const includeNotes = notesBox ? notesBox.checked : false;
     progress.applySnapshot(parsed.snap, { mode, includeDrafts, includeNotes });
     close();
     route(true);
@@ -639,7 +641,7 @@ function renderOfflinePanel() {
           <h2>离线包、随机刷题、学习日历</h2>
           <p>下载离线包后，课程与 Python 核心环境可以断网使用。当前状态：<b data-pwa-state>${pwaState.offline ? '当前离线' : (pwaState.registered ? '离线模式已启用' : '正在启用离线模式')}</b></p>
         </div>
-        <span class="offline-badge">v1.4.0</span>
+        <span class="offline-badge">v${SITE_VERSION}</span>
       </div>
       <p class="offline-home-summary" data-pwa-summary>${pwaSummary()}</p>
       <div class="offline-home-actions">
@@ -846,7 +848,7 @@ function renderLesson(ch) {
         <div class="lt-nav">
           ${prev ? `<a class="btn btn-sm" href="#/lesson/${prev.id}">← 上一节</a>` : ''}
           ${next
-            ? `<a class="btn btn-sm ${isUnlocked(next) ? '' : 'is-locked'}" href="#/lesson/${next.id}" ${isUnlocked(next) ? '' : 'data-act="locked-next"'}>下一节 ${isUnlocked(next) ? '→' : '🔒'}</a>`
+            ? `<a class="btn btn-sm ${isUnlocked(next) ? '' : 'is-locked'}" href="#/lesson/${next.id}" ${isUnlocked(next) ? '' : 'data-act="locked-next"'}>${t('下一节')} ${isUnlocked(next) ? '→' : '🔒'}</a>`
             : ''}
         </div>
       </div>
@@ -912,7 +914,7 @@ function renderLesson(ch) {
               : `<a class="footnav-card" href="#/"><span class="fn-dir">← 返回</span><span class="fn-title">课程目录</span></a>`}
             ${next
               ? `<a class="footnav-card next ${isUnlocked(next) ? '' : 'locked'}" href="#/lesson/${next.id}" data-role="foot-next" ${isUnlocked(next) ? '' : 'data-act="locked-next"'}>
-                  <span class="fn-dir">下一节 ${isUnlocked(next) ? '→' : '🔒（先完成本节）'}</span><span class="fn-title">${next.title}</span></a>`
+                  <span class="fn-dir">${t('下一节')} ${isUnlocked(next) ? '→' : '🔒' + t('（先完成本节）')}</span><span class="fn-title">${next.title}</span></a>`
               : `<a class="footnav-card next" href="#/"><span class="fn-dir">已经是最后一节</span><span class="fn-title">去课程目录复习 →</span></a>`}
           </nav>
         </main>
@@ -928,10 +930,6 @@ function renderLesson(ch) {
   setupTocScroll();
   const activeSb = view.querySelector('.sb-item.active');
   if (activeSb && activeSb.scrollIntoView) activeSb.scrollIntoView({ block: 'nearest' });
-  // 提前把本节要用的库下载好：用户读正文时就开始，点「运行」时不用干等
-  const pkgs = [...new Set([...(ch.packages || []), ...tasks.flatMap(t => t.packages || [])])];
-  if (pkgs.length) ensurePackages(pkgs).catch(() => {});
-
   // 恢复草稿并渲染
   tasks.forEach(t => {
     const wrap = document.querySelector(`[data-task="${t.id}"]`);
@@ -1002,7 +1000,7 @@ function renderCodeBlock(item, ch) {
     : `<button class="cb-btn run" data-run="${key}">▶ 运行</button>`;
   const isErrOut = item.out && /^Traceback|Error:/m.test(item.out);
   const outHtml = item.out
-    ? `<div class="cb-out ${isErrOut ? 'err' : 'ok'}"><span class="o-label">${isErrOut ? '报错示例' : '输出'}</span>${esc(item.out)}</div>`
+    ? `<div class="cb-out ${isErrOut ? 'err' : 'ok'}"><span class="o-label">${t(isErrOut ? '报错示例' : '输出')}</span>${esc(item.out)}</div>`
     : '';
   return `
     <div class="codeblock">
@@ -1113,6 +1111,8 @@ function bindEditorEvents() {
         }
         autoGrow(ta);
         syncEditorChrome(wrap, ta);
+        // Tab 是程序化改值，不会触发 input 事件；显式同步草稿，避免缩进后刷新丢失
+        if (wrap.dataset.demo !== '1' && wrap.dataset.exam !== '1') progress.setDraft(wrap.dataset.task, ta.value);
       }
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
@@ -1155,10 +1155,10 @@ function setOut(wrap, text, kind) {
 }
 
 function pyStatusText() {
-  if (pyStatus === 'boot') return '正在启动 Python 环境（第一次大约 5–15 秒）…';
-  if (pyStatus === 'pkg') return `正在加载 ${pyPkgName || '所需库'}（第一次要从 CDN 下载，可能几十秒）…`;
-  if (pyStatus === 'error') return 'Python 环境正在重置…';
-  return '正在运行…';
+  if (pyStatus === 'boot') return t('正在启动 Python 环境（第一次大约 5–15 秒）…');
+  if (pyStatus === 'pkg') return t('正在加载所需库（第一次要从 CDN 下载，可能几十秒）…') + (pyPkgName ? ` (${pyPkgName})` : '');
+  if (pyStatus === 'error') return t('Python 环境正在重置…');
+  return t('正在运行…');
 }
 
 function isTimeoutError(e) {
@@ -1194,13 +1194,13 @@ async function judgeTask(wrap) {
   const runBtn = wrap.querySelector('[data-act="run-task"]');
   judgeBtn.disabled = true;
   if (runBtn) runBtn.disabled = true;
-  setOut(wrap, `<span class="o-label">判题中</span>${pyStatusText()}`, '');
+  setOut(wrap, `<span class="o-label">${t('判题中')}</span>${pyStatusText()}`, '');
 
   try {
     if (task.mode === 'output') {
       const res = await execute(code, { packages: packagesOf(task, chapter) });
       if (res.status === 'error') {
-        setOut(wrap, `<span class="o-label">运行出错</span>${esc(composeError(res))}`, 'err');
+        setOut(wrap, `<span class="o-label">${t('运行出错')}</span>${esc(composeError(res))}`, 'err');
         markTaskUI(wrap, task, false, '运行出错');
         if (!isDemo) { progress.markWrong(task.id, composeError(res)); progress.recordActivity('fail'); }
         return;
@@ -1208,11 +1208,12 @@ async function judgeTask(wrap) {
       const actual = normalizeOutput(res.output);
       const expect = normalizeOutput(task.expect || '');
       if (actual === expect) {
-        setOut(wrap, `<span class="o-label">✓ 判分通过</span>输出与预期一致：\n${esc(actual || '(空输出)')}`, 'ok');
+        setOut(wrap, `<span class="o-label">${t('✓ 判分通过')}</span>${t('输出与预期一致：')}\n${esc(actual || t('(空输出)'))}`, 'ok');
         onTaskPassed(wrap, task, chapter, wrap.dataset.demo === '1');
       } else {
-        const msg = `期望输出：\n${expect || '(空输出)'}\n\n你的输出：\n${actual || '(空输出)'}`;
-        setOut(wrap, `<span class="o-label">✗ 还没通过</span>${esc(msg)}`, 'err');
+        const empty = t('(空输出)');
+        const msg = `${t('期望输出：')}\n${expect || empty}\n\n${t('你的输出：')}\n${actual || empty}`;
+        setOut(wrap, `<span class="o-label">${t('✗ 还没通过')}</span>${esc(msg)}`, 'err');
         markTaskUI(wrap, task, false, '输出不一致');
         if (!isDemo) { progress.markWrong(task.id, msg); progress.recordActivity('fail'); }
       }
@@ -1222,23 +1223,23 @@ async function judgeTask(wrap) {
         packages: packagesOf(task, chapter)
       });
       if (res.status === 'pass') {
-        const extra = res.output ? `\n\n你的输出：\n${res.output}` : '';
-        setOut(wrap, `<span class="o-label">✓ 判分通过</span>${esc(res.message)}${esc(extra)}`, 'ok');
+        const extra = res.output ? `\n\n${t('你的输出：')}\n${res.output}` : '';
+        setOut(wrap, `<span class="o-label">${t('✓ 判分通过')}</span>${esc(t(res.message))}${esc(extra)}`, 'ok');
         onTaskPassed(wrap, task, chapter, wrap.dataset.demo === '1');
       } else if (res.status === 'error') {
-        setOut(wrap, `<span class="o-label">运行出错</span>${esc(composeError(res))}`, 'err');
+        setOut(wrap, `<span class="o-label">${t('运行出错')}</span>${esc(composeError(res))}`, 'err');
         markTaskUI(wrap, task, false, '运行出错');
         if (!isDemo) { progress.markWrong(task.id, composeError(res)); progress.recordActivity('fail'); }
       } else {
-        const msg = (humanizeJudge(res.message) || '结果不符合题目要求') + (res.output ? '\n\n你的输出：\n' + res.output : '');
-        setOut(wrap, `<span class="o-label">✗ 还没通过</span>${esc(msg)}`, 'err');
+        const msg = (humanizeJudge(res.message) || t('结果不符合题目要求')) + (res.output ? `\n\n${t('你的输出：')}\n` + res.output : '');
+        setOut(wrap, `<span class="o-label">${t('✗ 还没通过')}</span>${esc(msg)}`, 'err');
         markTaskUI(wrap, task, false, '未通过');
         if (!isDemo) { progress.markWrong(task.id, msg); progress.recordActivity('fail'); }
       }
     }
   } catch (e) {
     const timeout = isTimeoutError(e);
-    setOut(wrap, `<span class="o-label">${timeout ? '运行超时' : '环境出错'}</span>${esc(e.message || String(e))}`, 'err');
+    setOut(wrap, `<span class="o-label">${t(timeout ? '运行超时' : '环境出错')}</span>${esc(e.message || String(e))}`, 'err');
     toast(timeout ? '运行超过 30 秒，已强制停止；请检查是否有死循环或超长计算' : 'Python 环境加载失败，请检查网络后刷新', 'warn');
   } finally {
     wrap.dataset.busy = '0';
@@ -1260,8 +1261,8 @@ const ERROR_HINTS = [
 ];
 function humanizeJudge(msg) {
   const m = /判题脚本遇到 NameError: name '([^']+)' is not defined/.exec(msg || '');
-  if (m) return `还缺少 \`${m[1]}\`：你的代码里没有定义这个变量/函数，判题需要用到它。`;
-  if (/^判题脚本遇到 /.test(msg || '')) return '你的代码还差一点：' + msg.replace(/^判题脚本遇到 /, '');
+  if (m) return `${t('还缺少')} \`${m[1]}\`${t('：你的代码里没有定义这个变量/函数，判题需要用到它。')}`;
+  if (/^判题脚本遇到 /.test(msg || '')) return t('你的代码还差一点：') + msg.replace(/^判题脚本遇到 /, '');
   return msg;
 }
 
@@ -1271,10 +1272,10 @@ function errorHint(message) {
 }
 
 function composeError(res) {
-  let msg = (res.message || '未知错误').replace(/<你的代码>/g, '你的代码');
-  if (res.line) msg += `\n位置：第 ${res.line} 行`;
+  let msg = t((res.message || '未知错误').replace(/<你的代码>/g, '你的代码'));
+  if (res.line) msg += `\n${t('位置：第 ' + res.line + ' 行')}`;
   const hint = errorHint(msg);
-  msg += hint ? `\n\n${hint}` : '\n\n提示：从报错的最后一行往上读，通常会告诉你错在哪一行、是哪类错误。';
+  msg += hint ? `\n\n${t(hint)}` : `\n\n${t('提示：从报错的最后一行往上读，通常会告诉你错在哪一行、是哪类错误。')}`;
   return msg;
 }
 
@@ -1286,18 +1287,18 @@ async function runTaskOnly(wrap) {
   const judgeBtn = wrap.querySelector('[data-act="judge-task"]');
   btn.disabled = true;
   if (judgeBtn) judgeBtn.disabled = true;
-  setOut(wrap, `<span class="o-label">运行中</span>${pyStatusText()}`, '');
+  setOut(wrap, `<span class="o-label">${t('运行中')}</span>${pyStatusText()}`, '');
   try {
     const res = await execute(ta.value, { packages: packagesOf(data.task, data.chapter) });
     if (wrap.dataset.demo !== '1') progress.recordActivity('run');
     if (res.status === 'error') {
-      setOut(wrap, `<span class="o-label">运行出错</span>${esc(composeError(res))}`, 'err');
+      setOut(wrap, `<span class="o-label">${t('运行出错')}</span>${esc(composeError(res))}`, 'err');
     } else {
       const out = normalizeOutput(res.output);
-      setOut(wrap, `<span class="o-label">输出</span>${esc(out || '(没有输出，代码正常执行完毕)')}`, '');
+      setOut(wrap, `<span class="o-label">${t('输出')}</span>${esc(out || t('(没有输出，代码正常执行完毕)'))}`, '');
     }
   } catch (e) {
-    setOut(wrap, `<span class="o-label">${isTimeoutError(e) ? '运行超时' : '环境出错'}</span>${esc(e.message || String(e))}`, 'err');
+    setOut(wrap, `<span class="o-label">${t(isTimeoutError(e) ? '运行超时' : '环境出错')}</span>${esc(e.message || String(e))}`, 'err');
   } finally {
     btn.disabled = false;
     if (judgeBtn) judgeBtn.disabled = false;
@@ -1383,14 +1384,14 @@ function syncChapterState(chapter) {
   if (next && foot) {
     const unlocked = isUnlocked(next);
     foot.classList.toggle('locked', !unlocked);
-    foot.querySelector('.fn-dir').textContent = `下一节 ${unlocked ? '→' : '🔒（先完成本节）'}`;
+    foot.querySelector('.fn-dir').textContent = `${t('下一节')} ${unlocked ? '→' : '🔒' + t('（先完成本节）')}`;
   }
   if (next && isUnlocked(next)) {
     // 顶部「下一节」按钮解锁
     view.querySelectorAll('.lt-nav a[data-act="locked-next"]').forEach(a => {
       a.removeAttribute('data-act');
       a.classList.remove('is-locked');
-      if (!a.textContent.includes('→')) a.textContent = '下一节 →';
+      if (!a.textContent.includes('→')) a.textContent = t('下一节') + ' →';
     });
   }
 }
@@ -1421,7 +1422,7 @@ function bindCommonEvents() {
   document.querySelectorAll('[data-act="delete-note"]').forEach(btn => {
     btn.onclick = () => {
       const id = btn.dataset.ch;
-      if (!confirm('删除这一节的笔记？此操作不可撤销。')) return;
+      if (!confirm(t('删除这一节的笔记？此操作不可撤销。'))) return;
       progress.setNote(id, '');
       toast('笔记已删除');
       route(true);
@@ -1448,7 +1449,7 @@ function bindCommonEvents() {
   });
   document.querySelectorAll('[data-act="reset-progress"]').forEach(btn => {
     btn.onclick = () => {
-      if (!confirm('确定要清空所有学习进度和已保存的代码吗？此操作不可撤销。')) return;
+      if (!confirm(t('确定要清空所有学习进度和已保存的代码吗？此操作不可撤销。'))) return;
       progress.reset();
       toast('进度已重置');
       route(true);
@@ -1609,7 +1610,7 @@ view.addEventListener('click', (e) => {
   if (act === 'reset-task' && wrap) {
     const data = taskObjOf(wrap);
     if (!data) return;
-    if (!confirm('确定把代码恢复成初始模板？你当前写的内容会丢失。')) return;
+    if (!confirm(t('确定把代码恢复成初始模板？你当前写的内容会丢失。'))) return;
     const ta = wrap.querySelector('.ed-area');
     ta.value = data.task.starter || '';
     if (wrap.dataset.demo !== '1') progress.setDraft(data.task.id, ta.value);
@@ -1636,7 +1637,7 @@ async function runInlineCode(btn) {
   }
   out.hidden = false;
   out.className = 'cb-out';
-  out.innerHTML = `<span class="o-label">运行中</span>${pyStatusText()}`;
+  out.innerHTML = `<span class="o-label">${t('运行中')}</span>${pyStatusText()}`;
   btn.disabled = true;
   const t0 = performance.now();
   try {
@@ -1645,16 +1646,16 @@ async function runInlineCode(btn) {
     const ms = Math.round(performance.now() - t0);
     if (res.status === 'error') {
       out.className = 'cb-out err';
-      out.innerHTML = `<span class="o-label">运行出错</span>${esc(composeError(res))}`;
+      out.innerHTML = `<span class="o-label">${t('运行出错')}</span>${esc(composeError(res))}`;
     } else {
       const text = normalizeOutput(res.output);
       out.className = 'cb-out ok';
-      out.innerHTML = `<span class="o-label">输出 · ${ms}ms</span>${esc(text || '(没有输出，代码正常执行完毕)')}`;
+      out.innerHTML = `<span class="o-label">${t('输出')} · ${ms}ms</span>${esc(text || '(没有输出，代码正常执行完毕)')}`;
     }
   } catch (e) {
     const timeout = isTimeoutError(e);
     out.className = 'cb-out err';
-    out.innerHTML = `<span class="o-label">${timeout ? '运行超时' : '环境出错'}</span>${esc(e.message || String(e))}`;
+    out.innerHTML = `<span class="o-label">${t(timeout ? '运行超时' : '环境出错')}</span>${esc(e.message || String(e))}`;
     toast(timeout ? '运行超过 30 秒，已强制停止；请检查是否有死循环或超长计算' : 'Python 环境加载失败，请检查网络后刷新', 'warn');
   } finally {
     btn.disabled = false;
@@ -1713,6 +1714,16 @@ function setupTocScroll() {
 
 function pctText(n, d) { return d ? Math.round((n / d) * 100) + '%' : '0%'; }
 
+function weekdayLabels() {
+  return {
+    zh: ['一','二','三','四','五','六','日'],
+    yue: ['一','二','三','四','五','六','日'],
+    en: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+    fr: ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'],
+    es: ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom']
+  }[getLang()] || ['一','二','三','四','五','六','日'];
+}
+
 function shortDate(ts) {
   if (!ts) return '—';
   const d = new Date(ts);
@@ -1723,20 +1734,46 @@ function shortDate(ts) {
 /* ============================== 学习日历 / 随机刷题 ============================== */
 
 function studyCalendar(days = 28) {
-  const series = progress.activitySeries(days);
-  const max = Math.max(1, ...series.map(d => d.total));
+  const recent = progress.activitySeries(days);
+  const known = new Map(progress.activitySeries(35).map(d => [d.key, d]));
+  const today = new Date();
+  const dayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const mondayOffset = (dayStart.getDay() + 6) % 7; // 周一 = 0
+  const gridStart = new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate() - mondayOffset - 21);
+  const cells = [];
+  for (let i = 0; i < 28; i++) {
+    const d = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
+    const key = progressKey(d);
+    const v = known.get(key) || { runs: 0, passes: 0, fails: 0 };
+    cells.push({
+      key,
+      day: d.getDate(),
+      runs: Number(v.runs) || 0,
+      passes: Number(v.passes) || 0,
+      fails: Number(v.fails) || 0,
+      total: (Number(v.runs) || 0) + (Number(v.passes) || 0) + (Number(v.fails) || 0),
+      future: d > dayStart
+    });
+  }
+  const max = Math.max(1, ...cells.map(d => d.total));
+  const totals = recent.reduce((acc, d) => ({
+    runs: acc.runs + d.runs,
+    passes: acc.passes + d.passes,
+    fails: acc.fails + d.fails,
+    total: acc.total + d.total
+  }), { runs: 0, passes: 0, fails: 0, total: 0 });
   return {
-    series,
+    series: cells,
     max,
-    totals: series.reduce((acc, d) => ({
-      runs: acc.runs + d.runs,
-      passes: acc.passes + d.passes,
-      fails: acc.fails + d.fails,
-      total: acc.total + d.total
-    }), { runs: 0, passes: 0, fails: 0, total: 0 }),
-    activeDays: series.filter(d => d.total > 0).length,
-    bestDay: series.reduce((best, d) => d.total > best.total ? d : best, { total: 0, key: '', label: '' })
+    totals,
+    activeDays: recent.filter(d => d.total > 0).length,
+    bestDay: recent.reduce((best, d) => d.total > best.total ? d : best, { total: 0, key: '', label: '' }),
+    today: recent[recent.length - 1] || { total: 0 }
   };
+}
+
+function progressKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function calendarLevel(total, max) {
@@ -1865,12 +1902,12 @@ function renderStats() {
         </div>
 
         <section class="dash-card card calendar-card">
-          <div class="dash-card-head"><h2>学习日历</h2><span>最近 28 天 · 运行 / 通过 / 失败都计入</span></div>
-          <div class="calendar-weekdays">${['一','二','三','四','五','六','日'].map(x => `<span>${x}</span>`).join('')}</div>
+          <div class="dash-card-head"><h2>学习日历</h2><span>最近 4 周 · 运行 / 通过 / 失败都计入</span></div>
+          <div class="calendar-weekdays">${weekdayLabels().map(x => `<span>${x}</span>`).join('')}</div>
           <div class="calendar-grid">
-            ${calendar.series.map(d => `<div class="calendar-cell lv-${calendarLevel(d.total, calendar.max)}" title="${d.key}：运行 ${d.runs} / 通过 ${d.passes} / 失败 ${d.fails}"><span>${Number(d.key.slice(8))}</span></div>`).join('')}
+            ${calendar.series.map(d => `<div class="calendar-cell lv-${calendarLevel(d.total, calendar.max)}${d.future ? ' is-future' : ''}" title="${d.key}${d.future ? '（未来）' : ''}：运行 ${d.runs} / 通过 ${d.passes} / 失败 ${d.fails}"><span>${d.day}</span></div>`).join('')}
           </div>
-          <div class="calendar-legend"><span>少</span><i class="lv-0"></i><i class="lv-1"></i><i class="lv-2"></i><i class="lv-3"></i><i class="lv-4"></i><span>多</span><em>今天 ${calendar.series[calendar.series.length - 1].total} 次操作</em></div>
+          <div class="calendar-legend"><span>少</span><i class="lv-0"></i><i class="lv-1"></i><i class="lv-2"></i><i class="lv-3"></i><i class="lv-4"></i><span>多</span><em>今天 ${calendar.today.total} 次操作</em></div>
         </section>
 
         <section class="dash-card card">
@@ -1915,7 +1952,7 @@ function renderStats() {
           <div class="dash-card-head"><h2>最近错题</h2><a href="#/wrong">查看全部 →</a></div>
           ${recent.length ? `<div class="mini-wrong-list">${recent.map(w => {
             const ctx = findTaskContext(w.id);
-            return ctx ? `<a class="mini-wrong-row" href="#/lesson/${ctx.chapter.id}?task=${w.id}"><span>${ctx.chapter.num} · ${ctx.task.title}</span><b>${w.count} 次</b></a>` : '';
+            return ctx ? `<a class="mini-wrong-row" href="#/lesson/${ctx.chapter.id}?task=${w.id}"><span>${t(ctx.chapter.num)} · ${t(ctx.task.title)}</span><b>${w.count} 次</b></a>` : '';
           }).join('')}</div>` : '<p class="empty-line">还没有错题，继续保持。</p>'}
         </section>
       </main>
@@ -1978,7 +2015,7 @@ function renderWrongBook() {
           const isResolved = !!w.resolved;
           return `<div class="wrong-card card ${isResolved ? 'is-resolved' : ''}">
             <div class="wrong-main">
-              <div class="wrong-top"><span class="pill pill-lock">${ctx.chapter.num}</span><span class="pill">${ctx.chapter.title}</span><b>${ctx.task.title}</b>${w.count >= 3 && !isResolved ? '<span class="pill pill-warn">高频错题</span>' : ''}${isResolved ? '<span class="pill pill-done">✓ 已解决</span>' : ''}</div>
+              <div class="wrong-top"><span class="pill pill-lock">${t(ctx.chapter.num)}</span><span class="pill">${t(ctx.chapter.title)}</span><b>${t(ctx.task.title)}</b>${w.count >= 3 && !isResolved ? '<span class="pill pill-warn">高频错题</span>' : ''}${isResolved ? '<span class="pill pill-done">✓ 已解决</span>' : ''}</div>
               <div class="wrong-msg">${esc(w.message || '上次判题未通过')}</div>
               <div class="wrong-meta">错 ${w.count} 次 · 最近 ${shortDate(w.lastAt)}${isResolved && w.resolvedAt ? ` · 解决于 ${shortDate(w.resolvedAt)}` : ''}</div>
             </div>
@@ -2010,7 +2047,7 @@ function renderNotes() {
           const ch = chapterById(n.id);
           if (!ch) return '';
           return `<article class="note-card card">
-            <div class="note-card-head"><a href="#/lesson/${ch.id}">${ch.num} · ${ch.title}</a>
+            <div class="note-card-head"><a href="#/lesson/${ch.id}">${t(ch.num)} · ${t(ch.title)}</a>
               <button class="link-btn" data-act="delete-note" data-ch="${ch.id}">删除</button></div>
             <pre class="note-preview">${esc(n.text.slice(0, 500))}${n.text.length > 500 ? '\n…' : ''}</pre>
             <div class="note-card-foot"><span>${n.text.length} 字符</span><a href="#/lesson/${ch.id}?focus=notes">继续编辑 →</a></div>
@@ -2076,7 +2113,7 @@ function renderExamQuestion(obj, index, def) {
   return `
     <div class="task exam-question" data-task="${task.id}" data-exam="1" data-exam-id="${def.id}">
       <div class="task-head">
-        <span class="task-idx">第 ${index + 1} 题</span>
+        <span class="task-idx">${t('第 ' + (index + 1) + ' 题')}</span>
         <span class="task-title">${task.title}</span>
         <span class="task-state s0" data-exam-state>未提交</span>
       </div>
@@ -2116,7 +2153,7 @@ function renderExamPage(def) {
   }
 
   const questions = examTaskObjects(def);
-  const topics = questions.map((q, i) => `<li><span>第 ${i + 1} 题</span>${q.chapter.num} · ${q.task.title}</li>`).join('');
+  const topics = questions.map((q, i) => `<li><span>${t('第 ' + (i + 1) + ' 题')}</span>${t(q.chapter.num)} · ${t(q.task.title)}</li>`).join('');
   view.innerHTML = `
     <div class="dash-shell exam-shell">
       <div class="lesson-toolbar">
@@ -2198,7 +2235,7 @@ async function judgeExamTask(wrap) {
   const runBtn = wrap.querySelector('[data-act="run-task"]');
   judgeBtn.disabled = true;
   if (runBtn) runBtn.disabled = true;
-  setOut(wrap, `<span class="o-label">判题中</span>${pyStatusText()}`, '');
+  setOut(wrap, `<span class="o-label">${t('判题中')}</span>${pyStatusText()}`, '');
   let result = { passed: false, message: '', output: '' };
   try {
     if (data.task.mode === 'output') {
@@ -2209,17 +2246,17 @@ async function judgeExamTask(wrap) {
         const actual = normalizeOutput(res.output);
         const expect = normalizeOutput(data.task.expect || '');
         result = actual === expect
-          ? { passed: true, message: '输出与预期一致', output: actual }
-          : { passed: false, message: `期望输出：\n${expect || '(空输出)'}\n\n你的输出：\n${actual || '(空输出)'}`, output: actual };
+          ? { passed: true, message: t('输出与预期一致'), output: actual }
+          : { passed: false, message: `${t('期望输出：')}\n${expect || t('(空输出)')}\n\n${t('你的输出：')}\n${actual || t('(空输出)')}`, output: actual };
       }
     } else {
       const res = await execute(code, { tests: data.task.tests || '', packages: packagesOf(data.task, data.chapter) });
-      if (res.status === 'pass') result = { passed: true, message: res.message || '全部检查点通过', output: res.output || '' };
+      if (res.status === 'pass') result = { passed: true, message: res.message || t('全部检查点通过'), output: res.output || '' };
       else if (res.status === 'error') result = { passed: false, message: composeError(res), output: res.output || '' };
-      else result = { passed: false, message: (humanizeJudge(res.message) || '结果不符合题目要求') + (res.output ? `\n\n你的输出：\n${res.output}` : ''), output: res.output || '' };
+      else result = { passed: false, message: (humanizeJudge(res.message) || t('结果不符合题目要求')) + (res.output ? `\n\n${t('你的输出：')}\n${res.output}` : ''), output: res.output || '' };
     }
   } catch (e) {
-    result = { passed: false, message: isTimeoutError(e) ? '本题运行超时，已强制停止' : (e.message || String(e)), output: '' };
+    result = { passed: false, message: isTimeoutError(e) ? t('本题运行超时，已强制停止') : (e.message || String(e)), output: '' };
   } finally {
     wrap.dataset.busy = '0';
     judgeBtn.disabled = false;
@@ -2231,11 +2268,11 @@ async function judgeExamTask(wrap) {
   if (result.passed) {
     progress.clearWrong(data.task.id);
     progress.recordActivity('pass');
-    setOut(wrap, `<span class="o-label">✓ 本题通过</span>${esc(result.message)}${result.output ? `\n\n你的输出：\n${esc(result.output)}` : ''}`, 'ok');
+    setOut(wrap, `<span class="o-label">${t('✓ 本题通过')}</span>${esc(result.message)}${result.output ? `\n\n你的输出：\n${esc(result.output)}` : ''}`, 'ok');
   } else {
     progress.markWrong(data.task.id, result.message);
     progress.recordActivity('fail');
-    setOut(wrap, `<span class="o-label">✗ 本题未通过</span>${esc(result.message)}`, 'err');
+    setOut(wrap, `<span class="o-label">${t('✗ 本题未通过')}</span>${esc(result.message)}`, 'err');
   }
   const state = wrap.querySelector('[data-exam-state]');
   state.className = 'task-state ' + (result.passed ? 's2' : 's1');
@@ -2249,7 +2286,7 @@ function submitExam(auto = false) {
   const { def } = examSession;
   const total = def.taskIds.length;
   const answered = Object.keys(examSession.answers).length;
-  if (!auto && answered < total && !confirm(`还有 ${total - answered} 题没提交，未提交的题按 0 分计。确定交卷吗？`)) return;
+  if (!auto && answered < total && !confirm(t(`还有 ${total - answered} 题没提交，未提交的题按 0 分计。确定交卷吗？`))) return;
   examSession.submitted = true;
   stopExamTimer();
   const passed = Object.values(examSession.answers).filter(a => a && a.passed).length;

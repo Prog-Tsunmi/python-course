@@ -800,6 +800,7 @@ a:focus-visible,button:focus-visible,.sb-item:focus-visible{outline:2px solid va
 .calendar-cell.lv-2{background:rgba(0,210,148,.34);border-color:rgba(0,210,148,.45);color:var(--fg-body)}
 .calendar-cell.lv-3{background:rgba(0,210,148,.58);border-color:rgba(0,210,148,.75);color:#020618}
 .calendar-cell.lv-4{background:var(--accent);border-color:var(--accent-strong);color:#020618;font-weight:700}
+.calendar-cell.is-future{opacity:.32;border-style:dashed}
 .calendar-legend{display:flex;align-items:center;gap:5px;margin-top:9px;font-size:10.5px;color:var(--fg-subtle)}
 .calendar-legend i{width:13px;height:13px;border-radius:4px;border:1px solid var(--line);display:inline-block}
 .calendar-legend i.lv-1{background:rgba(0,210,148,.18)}.calendar-legend i.lv-2{background:rgba(0,210,148,.34)}.calendar-legend i.lv-3{background:rgba(0,210,148,.58)}.calendar-legend i.lv-4{background:var(--accent)}

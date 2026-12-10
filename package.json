@@ -2,7 +2,7 @@
   "name": "xiaobai-python-course",
   "private": true,
   "type": "module",
-  "description": "静态站点与 Android 稳定版构建配置；站点本身不需要 Node（多语言稳定版）",
+  "description": "静态站点与 Android 稳定版构建配置；站点本身不需要 Node（1.5.2 多语言修复版）",
   "dependencies": {
     "@capacitor/android": "^7.6.11",
     "@capacitor/app": "^7.1.2",
@@ -14,14 +14,15 @@
   "scripts": {
     "build:mobile": "node tools/build-mobile.mjs",
     "android:sync": "npm run build:mobile && npx cap sync android",
-    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
+    "android:apk": "npm run android:sync && npm run android:patch && cd android && ./gradlew assembleDebug",
+    "android:patch": "node tools/patch-android.mjs"
   },
   "engines": {
     "node": ">=22"
   },
-  "version": "1.5.0",
+  "version": "1.5.2",
   "license": "SEE LICENSE IN LICENSE",
-  "androidVersionCode": 6,
+  "androidVersionCode": 8,
   "homepage": "https://prog-tsunmi.github.io/python-course/",
   "repository": {
     "type": "git",

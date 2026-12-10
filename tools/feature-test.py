@@ -102,6 +102,17 @@ def main():
         check('导入后笔记恢复', imported.get('notes', {}).get('basic01') == '功能测试笔记：print 是函数。')
         check('导入后考试记录恢复', 'unit-basic' in imported.get('exams', {}))
 
+        # 覆盖导入一个「没有笔记」的备份时，不应清空本机已有笔记（回归 v1.5.1 数据丢失问题）
+        no_notes = json.loads(json.dumps(exported, ensure_ascii=False))
+        no_notes.get('progress', {}).pop('notes', None)
+        kept = page2.evaluate("""async (snap) => {
+          const { progress } = await import('/assets/js/progress.js');
+          progress.setNote('basic01', '本机笔记必须保留');
+          progress.applySnapshot(snap, { mode: 'overwrite', includeNotes: false });
+          return progress.getNote('basic01');
+        }""", no_notes['progress'])
+        check('无笔记备份覆盖导入时保留本机笔记', kept == '本机笔记必须保留', str(kept))
+
         check('浏览器控制台 0 报错', not errors, '; '.join(errors[:3]))
         browser.close()
 

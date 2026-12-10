@@ -334,8 +334,9 @@ export const progress = {
       });
       state = {
         ...state,
-        mode: incoming.mode,
-        free: incoming.free,
+        // 「合并」只合并学习记录，保留本机当前的学习模式；覆盖才恢复备份里的模式
+        mode: state.mode,
+        free: state.free,
         done: { ...state.done, ...incoming.done },
         task: { ...state.task, ...incoming.task },
         drafts: includeDrafts ? { ...state.drafts, ...incoming.drafts } : state.drafts,
