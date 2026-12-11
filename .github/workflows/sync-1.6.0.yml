@@ -1,4 +1,4 @@
-name: Sync 1.6.0 release sources
+name: Sync 1.6.0 diagnostics
 on:
   push:
     paths:
@@ -7,28 +7,22 @@ permissions:
   contents: write
   actions: write
 jobs:
-  sync:
+  diag:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: Fetch and merge release bundle
+      - name: Probe bundle URL
         run: |
-          set -euo pipefail
-          curl -L --retry 3 "https://aka.doubaocdn.com/s/Cse7MwiUzE" -o /tmp/release.bundle
-          test -s /tmp/release.bundle
-          git bundle verify /tmp/release.bundle
-          git fetch /tmp/release.bundle main:refs/remotes/release/main
-          git reset --hard refs/remotes/release/main
-          git merge --no-edit origin/main
-      - name: Push 1.6.0 sources
-        run: |
-          set -euo pipefail
+          set +e
+          code=$(curl -L --retry 1 --max-time 60 -o /tmp/b -w '%{http_code}' "https://aka.doubaocdn.com/s/Cse7MwiUzE")
+          rc=$?
+          size=$(wc -c < /tmp/b 2>/dev/null || echo 0)
+          headhex=$(head -c 20 /tmp/b 2>/dev/null | xxd -p | tr -d '\n')
+          printf 'curl_rc=%s http=%s size=%s headhex=%s\n' "$rc" "$code" "$size" "$headhex" > sync-diag.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sync-diag.txt
+          git commit -m "Record bundle download diagnostics"
           git push origin main
-      - name: Trigger Android APK
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run android.yml --ref main
