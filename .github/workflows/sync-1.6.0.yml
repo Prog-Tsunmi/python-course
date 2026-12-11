@@ -14,20 +14,14 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: Merge and push 1.6.0 sources
+      - name: Force push 1.6.0 bundle
         run: |
           set -euo pipefail
-          unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
-          git config --local user.name "github-actions[bot]"
-          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git config --local --get user.name
-          git config --local --get user.email
           curl -L --retry 3 --max-time 120 "https://aka.doubaocdn.com/s/Cse7MwiUzE" -o /tmp/release.bundle
           git bundle verify /tmp/release.bundle
           git fetch /tmp/release.bundle main:refs/remotes/release/main
           git reset --hard refs/remotes/release/main
-          git merge --no-edit origin/main
-          git push origin main
+          git push --force origin HEAD:main
       - name: Trigger Android APK
         run: gh workflow run android.yml --ref main || true
         env:
