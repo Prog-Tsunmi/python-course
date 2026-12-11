@@ -1,1 +1,31 @@
-curl_rc=0 http=200 size=1683897 headhex=23207632206769742062756e646c650a34633064
+== curl
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0100      2 100      2   0      0      2      0   00:01           00:01      0100      2 100      2   0      0      2      0   00:01           00:01      0
+  0      0   0      0   0      0      0      0                              0 81  1.60M  81  1.31M   0      0 735.0k      0   00:02   00:01   00:01  1.31M100  1.60M 100  1.60M   0      0 890.6k      0   00:01   00:01          1.31M100  1.60M 100  1.60M   0      0 890.5k      0   00:01   00:01          1.31M100  1.60M 100  1.60M   0      0 890.5k      0   00:01   00:01          1.31M
+http=200 size=1683897
+curl_rc=0
+== fetch
+From /tmp/b
+ * [new branch]      main       -> release/main
+fetch_rc=0
+HEAD is now at 4c0d200 Release 1.6.0: add Pygame course and complete five-language audit
+reset_rc=0
+== merge
+Merge made by the 'ort' strategy.
+ .github/workflows/sync-1.6.0.yml | 53 ++++++++++++++++++++++++++++------------
+ sync-diag.txt                    |  1 +
+ 2 files changed, 38 insertions(+), 16 deletions(-)
+ create mode 100644 sync-diag.txt
+merge_rc=0
+== log
+515d829 Merge remote-tracking branch 'origin/main'
+8a68ca6 Capture configured merge diagnostics
+efd54bc Final 1.6.0 sync with git identity
+== push
+Pushing to https://github.com/Prog-Tsunmi/python-course
+POST git-receive-pack (301795 bytes)
+To https://github.com/Prog-Tsunmi/python-course
+ ! [remote rejected] main -> main (refusing to allow a GitHub App to create or update workflow `.github/workflows/android.yml` without `workflows` permission)
+error: failed to push some refs to 'https://github.com/Prog-Tsunmi/python-course'
+push_rc=1
