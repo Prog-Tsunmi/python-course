@@ -15,16 +15,19 @@ jobs:
         uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: Fetch release bundle
+      - name: Fetch and merge release bundle
         run: |
           set -euo pipefail
-          curl -L --fail --retry 3 "https://aka.doubaocdn.com/s/mYvxf2mXJ4" -o /tmp/release.bundle
+          curl -L --retry 3 "https://aka.doubaocdn.com/s/Cse7MwiUzE" -o /tmp/release.bundle
+          test -s /tmp/release.bundle
+          git bundle verify /tmp/release.bundle
           git fetch /tmp/release.bundle main:refs/remotes/release/main
           git reset --hard refs/remotes/release/main
+          git merge --no-edit origin/main
       - name: Push 1.6.0 sources
         run: |
           set -euo pipefail
-          git push --force origin main
+          git push origin main
       - name: Trigger Android APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
