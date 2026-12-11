@@ -17,6 +17,7 @@ jobs:
         run: |
           set +e
           {
+            echo "== refs"; git show-ref | head -20
             echo "== curl"
             curl -L --retry 1 --max-time 60 -o /tmp/b -w 'http=%{http_code} size=%{size_download}\n' "https://aka.doubaocdn.com/s/Cse7MwiUzE"
             echo "curl_rc=$?"
@@ -32,6 +33,8 @@ jobs:
             echo "== merge"
             git merge --no-edit origin/main
             echo "merge_rc=$?"
+            echo "== status"
+            git status --short | head -20
             echo "== log"
             git log --oneline -4
             echo "== push"
@@ -39,9 +42,14 @@ jobs:
             echo "push_rc=$?"
           } > /tmp/diag.log 2>&1
           cat /tmp/diag.log
-          git reset --hard refs/remotes/release/main
+          exit 0
+      - name: Publish diagnostics branch
+        if: always()
+        run: |
+          set -euo pipefail
+          git reset --hard origin/main
           git checkout -B diag/sync
-          cp /tmp/diag.log sync-diag.txt
+          cp /tmp/diag.log sync-diag.txt || echo "no log captured" > sync-diag.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add sync-diag.txt
