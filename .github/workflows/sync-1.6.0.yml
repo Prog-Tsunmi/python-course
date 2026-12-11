@@ -1,0 +1,31 @@
+name: Sync 1.6.0 release sources
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-1.6.0.yml'
+permissions:
+  contents: write
+  actions: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Fetch release bundle
+        run: |
+          set -euo pipefail
+          curl -L --fail --retry 3 "https://aka.doubaocdn.com/s/mYvxf2mXJ4" -o /tmp/release.bundle
+          git fetch /tmp/release.bundle main:refs/remotes/release/main
+          git reset --hard refs/remotes/release/main
+      - name: Push 1.6.0 sources
+        run: |
+          set -euo pipefail
+          git push --force origin main
+      - name: Trigger Android APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run android.yml --ref main
