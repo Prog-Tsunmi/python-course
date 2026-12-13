@@ -1,0 +1,21 @@
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0           00:01              0100      2 100      2   0      0      1      0   00:02   00:01   00:01      1100      2 100      2   0      0      1      0   00:02   00:01   00:01      1
+  0      0   0      0   0      0      0      0           00:01              0100  1.71M 100  1.71M   0      0 900.8k      0   00:01   00:01              0100  1.71M 100  1.71M   0      0 900.8k      0   00:01   00:01              0100  1.71M 100  1.71M   0      0 900.7k      0   00:01   00:01              0
+curl=0
+/tmp/release.bundle is okay
+The bundle contains this ref:
+bda305cbfa43841309caad8899d901708dfa22cb refs/heads/main
+The bundle records a complete history.
+The bundle uses this hash algorithm: sha1
+verify=0
+From /tmp/release.bundle
+ * [new branch]      main       -> release/main
+fetch=0
+tree=d102dfec67790c7613238adb441a93ea7257c06b
+main tree=4a1a17e4319e1a0d5f540196eb9af1a271366551
+new=aed64a7e5c0702486ee869175114eeb6192a49fc
+To https://github.com/Prog-Tsunmi/python-course
+ ! [remote rejected] aed64a7e5c0702486ee869175114eeb6192a49fc -> main (refusing to allow a GitHub App to create or update workflow `.github/workflows/android.yml` without `workflows` permission)
+error: failed to push some refs to 'https://github.com/Prog-Tsunmi/python-course'
+push=1
