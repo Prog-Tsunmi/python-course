@@ -15,28 +15,28 @@ jobs:
           fetch-depth: 0
       - name: Publish bundle tree onto main
         run: |
-          set +e
-          exec > >(tee /tmp/log) 2>&1
+          set -euo pipefail
           curl -L --retry 3 --max-time 180 "https://aka.doubaocdn.com/s/7q5GY9KQsF" -o /tmp/release.bundle
-          echo "curl=$?"
-          git bundle verify /tmp/release.bundle; echo "verify=$?"
-          git fetch /tmp/release.bundle main:refs/remotes/release/main; echo "fetch=$?"
-          tree=$(git rev-parse refs/remotes/release/main^{tree}); echo "tree=$tree"
-          echo "main tree=$(git rev-parse origin/main^{tree})"
-          if [ "$tree" = "$(git rev-parse origin/main^{tree})" ]; then echo "up to date, skip"; exit 0; fi
+          git bundle verify /tmp/release.bundle
+          git fetch /tmp/release.bundle main:refs/remotes/release/main
+
+          git checkout -q -B publish refs/remotes/release/main
+          # GITHUB_TOKEN 没有 workflows 权限，工作流文件必须与 main 保持一致
+          git checkout origin/main -- .github/workflows
+          rm -f .github/workflows/sync-1.6.0.yml .github/workflows/sync-1.7.0.yml
+          git add -A .github/workflows
+
+          tree=$(git write-tree)
+          if [ "$tree" = "$(git rev-parse origin/main^{tree})" ]; then
+            echo "主分支内容已是最新，跳过推送"
+            exit 0
+          fi
+
           export GIT_AUTHOR_NAME="github-actions[bot]"
           export GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
           export GIT_COMMITTER_NAME="github-actions[bot]"
           export GIT_COMMITTER_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
+
           new_commit=$(git commit-tree "$tree" -p origin/main -m "Release 1.7.0: add API integration course and five-language audit")
-          echo "new=$new_commit"
-          git push origin "$new_commit:refs/heads/main"; echo "push=$?"
-          exit 0
-      - name: Publish run log
-        if: always()
-        run: |
-          git checkout -B diag/1704
-          cp /tmp/log sync-1.7-log.txt || echo "no log" > sync-1.7-log.txt
-          git add -f sync-1.7-log.txt
-          git -c user.name=bot -c user.email=bot@example.com commit -m "Record 1.7.0 sync log"
-          git push --force origin diag/1704
+          git push origin "$new_commit:refs/heads/main"
+          echo "已推送 $new_commit"
