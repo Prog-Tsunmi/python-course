@@ -13,7 +13,7 @@ const codeStore = new Map();
 
 /* ============================== 站点版本 ============================== */
 // 与 package.json / sw.js 的缓存版本保持一致；版本号变化时同步更新这三处。
-const SITE_VERSION = '1.7.0';
+const SITE_VERSION = '1.7.1';
 // 1.4.0 起取消 Beta 频道：原先的 Beta 功能全部转为稳定版默认能力。
 document.documentElement.dataset.channel = 'stable';
 

@@ -20,9 +20,9 @@
   "engines": {
     "node": ">=22"
   },
-  "version": "1.7.0",
+  "version": "1.7.1",
   "license": "SEE LICENSE IN LICENSE",
-  "androidVersionCode": 10,
+  "androidVersionCode": 11,
   "homepage": "https://prog-tsunmi.github.io/python-course/",
   "repository": {
     "type": "git",

@@ -79,6 +79,14 @@ def convert_yue(s):
     for a,b in pairs: s=s.replace(a,b)
     return s
 
+# 粤语术语订正：早期替换规则把「本地」误写成「本咁」、「站点」误写成「企點」等，
+# 这些值进入缓存后被反复复用，所以在生成阶段统一订正，保证每次构建结果一致。
+YUE_FIX=[('離線套件套件','離線包'),('套件套件','套件'),('本咁','本機'),('企點','站點'),
+         ('佢們','佢哋'),('我哋們','我哋'),('你哋們','你哋'),('佢人','其他人'),('唔要做','唔好做')]
+def fix_yue(v):
+    for a,b in YUE_FIX: v=v.replace(a,b)
+    return v
+
 for lang in ['en','fr','es','yue']:
     out={}
     for s in cat:
@@ -90,6 +98,7 @@ for lang in ['en','fr','es','yue']:
         if v is None: continue
         if lang=='yue':
             for a,b in [('它','佢'),('怎麼','點樣'),('為什麼','點解'),('什麼','乜嘢'),('沒有','冇'),('這個','呢個'),('這樣','咁樣')]: v=v.replace(a,b)
+            v=fix_yue(v)
         out[key]=v
     for k,v in MANUAL[lang].items(): out[plain(k)]=v
     path=f'{ROOT}/assets/i18n/{lang}.js'
