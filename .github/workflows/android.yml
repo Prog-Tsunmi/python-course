@@ -1,5 +1,6 @@
 name: Build Android APK
 
+# 1.7.1：粤语术语订正版
 on:
   workflow_dispatch:
   push:
