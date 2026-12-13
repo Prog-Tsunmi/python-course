@@ -1,0 +1,43 @@
+name: Sync 1.7.0 release sources
+
+# 一次性发布工具：把本地 1.7.0 源码树通过 bundle 同步到 main。
+# 用 commit-tree 以 origin/main 为父提交生成新提交（内容取自 bundle），
+# 这样既能保留远端历史，又是一次快进推送，不需要 force，也不需要 Git 身份配置。
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-1.7.0.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Publish bundle tree onto main
+        run: |
+          set -euo pipefail
+          curl -L --retry 3 --max-time 180 "https://aka.doubaocdn.com/s/7q5GY9KQsF" -o /tmp/release.bundle
+          git bundle verify /tmp/release.bundle
+          git fetch /tmp/release.bundle main:refs/remotes/release/main
+
+          tree=$(git rev-parse refs/remotes/release/main^{tree})
+          if [ "$tree" = "$(git rev-parse origin/main^{tree})" ]; then
+            echo "主分支内容已是最新，跳过推送"
+            exit 0
+          fi
+
+          export GIT_AUTHOR_NAME="github-actions[bot]"
+          export GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_COMMITTER_NAME="github-actions[bot]"
+          export GIT_COMMITTER_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
+
+          new_commit=$(git commit-tree "$tree" -p origin/main -m "Release 1.7.0: add API integration course and five-language audit")
+          git push origin "$new_commit:refs/heads/main"
+          echo "已推送 $new_commit"
