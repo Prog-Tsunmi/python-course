@@ -8,8 +8,8 @@ for (const ch of chapters) for (const t of ch.tasks || []) if (!taskMap.has(t.id
 let failed = 0;
 const ok = (cond, msg) => { if (!cond) { failed++; console.log('FAIL', msg); } };
 
-ok(chapters.length === 54, `chapters expected 54, got ${chapters.length}`);
-ok(stats.totalTasks === 117, `tasks expected 117, got ${stats.totalTasks}`);
+ok(chapters.length === 78, `chapters expected 78, got ${chapters.length}`);
+ok(stats.totalTasks === 165, `tasks expected 165, got ${stats.totalTasks}`);
 
 const ids = new Set();
 for (const e of exams) {
@@ -34,6 +34,6 @@ for (const e of exams) {
   }
   console.log(`${e.id}: ${e.taskIds.length} 题 · ${e.minutes} 分钟 · ${e.pass}% 通过线 · 全部题目存在`);
 }
-ok(exams.length === 6, `exams expected 6, got ${exams.length}`);
+ok(exams.length === 8, `exams expected 8, got ${exams.length}`);
 if (failed) { console.log(`\n${failed} 个问题`); process.exit(1); }
-console.log('\n代码匹配测试通过：6 张考试卷、全部 taskIds 可解析、板块归属与结业覆盖正确');
+console.log('\n代码匹配测试通过：8 张考试卷、全部 taskIds 可解析、板块归属与结业覆盖正确');

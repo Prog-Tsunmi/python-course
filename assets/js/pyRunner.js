@@ -17,7 +17,9 @@ let statusCb = () => {};
 // 统一的执行入口：支持普通代码，也支持顶层 await（async 章节）
 // 用户代码与判题代码在同一个全新命名空间里执行，两次运行之间不会串变量
 const HARNESS = `
-import ast, contextlib, inspect, json, sys, traceback
+import ast, contextlib, inspect, json, os, sys, traceback
+
+os.environ.setdefault('PYGAME_HIDE_SUPPORT_PROMPT', '1')
 
 class __Tee__:
     def __init__(self):

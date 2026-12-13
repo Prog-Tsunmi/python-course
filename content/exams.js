@@ -32,11 +32,23 @@ export const exams = [
     taskIds: ['data1-t1', 'data3-t2', 'data5-t3', 'data9-t2']
   },
   {
+    id: 'unit-pygame', type: 'unit', board: 'pygame',
+    title: 'Pygame 游戏开发 · 单元考试', desc: 'Surface、绘图、时间步、精灵碰撞与游戏状态机，检查游戏循环的关键环节。',
+    minutes: 30, pass: 60,
+    taskIds: ['pg02-t1', 'pg05-t1', 'pg09-t1', 'pg12-t1']
+  },
+  {
+    id: 'unit-api', type: 'unit', board: 'api',
+    title: 'API 接入实战 · 单元考试', desc: '响应解析、错误分层、条件缓存与同步报告，检查接口接入的完整链路。',
+    minutes: 30, pass: 60,
+    taskIds: ['api02-t2', 'api05-t1', 'api08-t2', 'api12-t2']
+  },
+  {
     id: 'final', type: 'final', board: null,
-    title: '结业综合考试', desc: '从基础到工程、爬虫、数据分析各抽一题，检查整门课的迁移能力。',
-    minutes: 45, pass: 60,
+    title: '结业综合考试', desc: '从基础到工程、爬虫、数据分析、游戏开发与接口接入各抽一题，检查整门课的迁移能力。',
+    minutes: 55, pass: 60,
     taskIds: ['basic02-t1', 'basic05-t2', 'basic08-t3', 'adv12-t2', 'adv19-t3',
-      'eng26-t2', 'crawler6-t2', 'crawler10-t1', 'data4-t2', 'data10-t3']
+      'eng26-t2', 'crawler6-t2', 'crawler10-t1', 'data4-t2', 'data10-t3', 'pg06-t1', 'api03-t2']
   }
 ];
 

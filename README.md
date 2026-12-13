@@ -2,11 +2,11 @@
 
 > Copyright (c) 2026 tsunmi. Licensed under the [Tsunmi Source Available License v3.5](https://github.com/Prog-Tsunmi/About-Me/blob/main/LICENSE). This license is applicable for this project.
 
-一个**纯静态、无后端**的闯关式 Python 教程站：54 节课、117 道可自动判分的练习，覆盖 Python 基础 / 进阶 / 工程化与发布 / 爬虫 / 数据分析五个板块。所有代码都在浏览器里用 [Pyodide](https://pyodide.org/) 本地运行，学习进度存在 `localStorage`，不需要注册、不需要服务器、不需要数据库。
+一个**纯静态、无后端**的闯关式 Python 教程站：78 节课、165 道可自动判分的练习，覆盖 Python 基础 / 进阶 / 工程化与发布 / 爬虫 / 数据分析 / Pygame 游戏开发 / API 接入实战七个板块。所有代码都在浏览器里用 [Pyodide](https://pyodide.org/) 本地运行，学习进度存在 `localStorage`，不需要注册、不需要服务器、不需要数据库。
 
 站点内置「使用说明」页（`#/about`），用一句话讲清怎么判题、怎么解锁、有哪些限制。
 
-## 多语言（1.5.0 起，1.5.2 修复版）
+## 多语言（1.5.0 起，1.7.0 API 接入课程版）
 
 站点内置简体中文、English、Français、Español、粵語五种界面语言。语言包在构建期固化到 `assets/i18n/*.js`，不在运行时调用在线翻译，离线 PWA、CSP 与隐私边界不变。
 
@@ -26,7 +26,7 @@
 
 安全与 SEO 加固：CSP 限制脚本/连接来源、HTTPS 升级、页面用途与版权声明、`robots.txt`、`sitemap.xml`、标准 meta 描述。Pyodide 严格在用户点击「运行 / 提交判题」后才加载。
 
-页面结构与视觉参考 <https://learn-py.org/>：深色底 + 薄荷绿强调色，首页 = 大标题 + 可运行示例卡 + 五板块课程目录；章节页 = 左侧章节列表 + 中间正文/练习 + 右侧本节目录。
+页面结构与视觉参考 <https://learn-py.org/>：深色底 + 薄荷绿强调色，首页 = 大标题 + 可运行示例卡 + 六板块课程目录；章节页 = 左侧章节列表 + 中间正文/练习 + 右侧本节目录。
 
 ---
 
@@ -48,13 +48,14 @@ python-course/
 │       ├── progress.js         # localStorage 进度层 v2（完成、草稿、笔记、错题、考试、活动、快照导入）
 │       └── highlight.js        # 自包含 Python 语法高亮（无第三方依赖）
 ├── content/
-│   ├── curriculum.js           # 总装：合并五个板块、扁平顺序、_sid 注入、查询函数
-│   ├── exams.js                # 6 张考试卷：5 个板块单元考 + 1 个结业综合考试（引用已有题目）
+│   ├── curriculum.js           # 总装：合并七个板块、扁平顺序、_sid 注入、查询函数
+│   ├── exams.js                # 7 张考试卷：6 个板块单元考 + 1 个结业综合考试（引用已有题目）
 │   ├── basic.js                # Python 基础（14 节）
 │   ├── advanced.js             # Python 进阶（13 节）
 │   ├── engineering.js          # 工程化与发布（6 节）
 │   ├── crawler.js              # Python 爬虫（11 节）
-│   └── data.js                 # Python 数据分析（10 节）
+│   ├── data.js                 # Python 数据分析（10 节）
+│   └── pygame.js               # Pygame 游戏开发（12 节）
 ├── tools/                      # 仅开发自测用，部署时可以整目录删掉
 │   ├── dump-tasks.mjs          # 把全部题目导出成 /tmp/tasks.json
 │   ├── validate.py             # 用本机 Python 跑「参考答案 + 判题脚本」，确认每题必过
@@ -84,7 +85,7 @@ python-course/
 - App 仍然是同一个静态站点，运行在系统 WebView 里；`localStorage` 进度、笔记、错题和考试记录会保存在 App 沙盒中。
 - `npm run build:mobile` 把 `index.html`、`assets/`、`content/` 复制到 `www/`，不注入任何频道变量。
 - GitHub Actions 工作流 `.github/workflows/android.yml` 会安装 Node 22、Java 21、Android SDK，临时生成 `android/` 工程并执行 `gradle assembleDebug`，上传 `app-debug.apk` 作为 Actions artifact。
-- APK 与网站同源同功能，首次启动即进入稳定版；版本由 `package.json` 驱动，当前为 `1.5.2`，发布为 `v1.5.2-android`；本机可用 `npm run android:apk` 一并完成网页同步、版本写入与 APK 构建。
+- APK 与网站同源同功能，首次启动即进入稳定版；版本由 `package.json` 驱动，当前为 `1.7.0`，发布为 `v1.7.0-android`；本机可用 `npm run android:apk` 一并完成网页同步、版本写入与 APK 构建。
 - 手动构建（本机需 Java 17+、Android SDK 35）：
 
 ```bash
@@ -174,7 +175,7 @@ npx serve .          # 或 npx http-server -p 8000
 - **自动复习卡**：从每节的小标题、要点列表、提示/警告和首段提取，弹层展示；不额外维护一套手写复习资料。
 - **笔记**：每节正文底部有 textarea，输入自动保存；`#/notes` 统一查看、删除和跳回章节。
 - **错题本**：判题失败自动记录失败原因、次数和最近时间；同一道题通过后标记为已解决；`#/wrong` 可以跳回原题并聚焦。
-- **学习统计**：`#/stats` 展示通关章节、通过练习、连续天数、近 7 天正确率、五板块进度、近 7 天活动柱状图和考试记录。
+- **学习统计**：`#/stats` 展示通关章节、通过练习、连续天数、近 7 天正确率、六板块进度、近 7 天活动柱状图和考试记录。
 
 ### 进度备份与迁移
 
@@ -189,9 +190,9 @@ npx serve .          # 或 npx http-server -p 8000
 
 ### 单元考与结业考
 
-- `content/exams.js` 定义 6 张卷：`unit-basic / unit-advanced / unit-engineering / unit-crawler / unit-data` 五个板块单元考，以及 `final` 结业综合考试。
+- `content/exams.js` 定义 8 张卷：`unit-basic / unit-advanced / unit-engineering / unit-crawler / unit-data / unit-pygame / unit-api` 七个板块单元考，以及 `final` 结业综合考试。
 - 所有 `taskIds` 只引用已有题目，不新增题库，避免考试题无法判题；`tools/check-exams.mjs` 会校验引用完整性、板块归属和结业覆盖。
-- 解锁：单元考要求对应板块全部章节通关，结业考要求全部 54 节通关；自由版 / 复习版可提前体验。
+- 解锁：单元考要求对应板块全部章节通关，结业考要求全部 78 节通关；自由版 / 复习版可提前体验。
 - 考试使用独立 `examSession`：逐题提交、独立判题、独立计时、时间到自动交卷；成绩记录在 `exams`，不写普通练习进度，但错题会进入错题本。
 - 单元考和结业考均以 60% 为通过线；可以重考，保留历史最好成绩和通过状态。
 
@@ -260,7 +261,7 @@ npx serve .          # 或 npx http-server -p 8000
 # 1) 导出题目
 node tools/dump-tasks.mjs
 
-# 2) 用本机 Python 验证：117 条参考答案全部通过、starter 不会直接通过
+# 2) 用本机 Python 验证：165 条参考答案全部通过、starter 不会直接通过
 python3 tools/validate.py
 
 # 3) 起服务后跑端到端（需 playwright + 本机 chromium）
@@ -284,16 +285,16 @@ node tools/check-exams.mjs
 
 本次交付前的实测结果：
 
-- 117 / 117 条参考答案通过本地判题；无 starter 直接通过。
-- 6 张考试卷全部 `taskIds` 可解析，板块归属正确，结业考覆盖五个板块；`node tools/check-exams.mjs` 通过。
-- 新功能浏览器实测（`tools/feature-test.py` 20/20 通过）：三档模式切换；笔记自动保存与刷新保留；判题失败进入错题本、通过后自动解决；统计页数据；复习卡弹层；单元考逐题判分、交卷记录与交卷后再考一次；v2 导出导入（含笔记/错题）正常；320px 无横向溢出。
-- 浏览器端：首页 5 个板块、54 节、117 题；章节页侧栏 15 项（14 节 + 全部目录）；
+- 165 / 165 条参考答案通过本地判题；无 starter 直接通过。
+- 8 张考试卷全部 `taskIds` 可解析，板块归属正确，结业考覆盖七个板块；`node tools/check-exams.mjs` 通过。
+- 新功能浏览器实测（`tools/feature-test.py` 21/21 通过）：三档模式切换；笔记自动保存与刷新保留；判题失败进入错题本、通过后自动解决；统计页数据；复习卡弹层；单元考逐题判分、交卷记录与交卷后再考一次；v2 导出导入（含笔记/错题）正常；320px 无横向溢出。
+- 浏览器端：首页 7 个板块、78 节、165 题；章节页侧栏 15 项（14 节 + 全部目录）；
 - `basic00` 标记完成 → `basic01` 解锁 → 两题连续通过 → 章节「✓ 已通关」→ 下一节按钮可点；
 - 刷新后章节状态、题目状态、草稿代码都还在；刷新后直接访问 `basic02` 也正常；
 - 自由模式可解锁锁定章节；pandas 判题通过（首次约 10.7 秒，含加载）；示例代码块内联运行有输出；控制台 0 报错；
 - 死循环 `while True: pass` 会在 30 秒后被强制终止并提示，页面不冻结；随后再运行普通代码能正常恢复；
 - 进度导出/导入：导出文件元信息与统计正确；空进度合并后完成状态、草稿、顶部进度一致；覆盖模式正确替换完成状态、未勾草稿时保留本机草稿；非法文件被拒绝且不弹确认框；
-- 54 章逐页渲染无异常；102 个「可运行」代码块在浏览器里批量执行，0 报错，且与静态参考输出逐块比对 102/102 匹配（集合顺序、计时值、logging 时间戳做规范化）；另有 32 个代码块不给运行按钮（依赖 input()、sqlite3、真实网络/文件，或本身就是故意展示报错的片段）。
+- 78 章逐页渲染无异常；150 个「可运行」代码块在浏览器里批量执行，0 报错，且与静态参考输出逐块比对 150/150 匹配（集合顺序、计时值、logging 时间戳做规范化）；另有 38 个代码块不给运行按钮（依赖 input()、sqlite3、真实网络/文件，或本身就是故意展示报错的片段）。
 
 ---
 
@@ -311,7 +312,8 @@ node tools/check-exams.mjs
 10. **没有账号、没有排行榜、没有后端**：这是给个人网站用的静态站，全部逻辑在浏览器里。
 11. **首次加载慢**：Pyodide 冷启动 5–20 秒（网络差更久），属正常现象；页面会显示状态文案。
 12. **单次运行最多 30 秒**：代码在 Web Worker 里执行，超过 30 秒会被强制停止并提示「是否有死循环或超长计算」。这是为了保护页面不被卡死；正常练习远低于这个上限。确实需要跑更久的计算，请拆小或在本机运行。
-13. **移动端**：布局做了响应式（<1080px 折叠侧栏、<720px 单栏），但手机上写代码体验有限，建议桌面端学习。
+13. **Pygame 窗口与声音**：浏览器的 Pygame 课程在离屏 Surface 上运行，可自动判题；`display.set_mode()`、真实键盘鼠标事件和音频设备需要本地安装 `pygame-ce` 运行。
+14. **移动端**：布局做了响应式（<1080px 折叠侧栏、<720px 单栏），但手机上写代码体验有限，建议桌面端学习。
 
 ---
 
@@ -324,3 +326,4 @@ node tools/check-exams.mjs
 | 工程化与发布 | 6 | pyproject.toml / ruff / pytest / logging / 打包发布到 PyPI |
 | Python 爬虫 | 11 | 合规边界 / BeautifulSoup / 翻页与退避 / 接口抓取 / sqlite3 / 综合实战 |
 | Python 数据分析 | 10 | DataFrame / 筛选 / 清洗 / 透视表 / 合并 / 可视化 / 两个综合项目 |
+| Pygame 游戏开发 | 12 | Surface / 绘图 / 文字 HUD / 精灵 / 碰撞 / 动画 / 瓦片地图 / 接金币综合项目 |

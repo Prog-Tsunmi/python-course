@@ -1,4 +1,5 @@
-import json, io, sys, contextlib, ast, asyncio, inspect
+import json, io, os, sys, contextlib, ast, asyncio, inspect
+os.environ.setdefault('PYGAME_HIDE_SUPPORT_PROMPT', '1')
 
 tasks = json.load(open('/tmp/tasks.json', encoding='utf-8'))
 

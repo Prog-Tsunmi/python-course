@@ -54,6 +54,12 @@ const DYNAMIC = {
     exportDone: (c, t) => `Progress exported: ${c} chapters / ${t} tasks.`,
     sectionCount: n => `${n} section${n === '1' ? '' : 's'}`,
     questionCount: n => `${n} question${n === '1' ? '' : 's'}`,
+    allPractice: n => `All exercises · ${n}`,
+    taskDraw: n => `${n} questions available`,
+    unitExam: 'unit exam',
+    boardAbout: (n, d) => ` (${n} lessons) — ${t(d)}`,
+    clockMinutes: n => `⏱ ${n} min`,
+    crumb: (name, rest) => `${t(name)} / ${rest}`,
     minuteCount: n => `${n} min`,
     dayCount: n => `${n} day${n === '1' ? '' : 's'}`,
     timeCount: n => `${n} time${n === '1' ? '' : 's'}`,
@@ -103,6 +109,12 @@ const DYNAMIC = {
     exportDone: (c, t) => `Progression exportée : ${c} chapitres / ${t} exercices.`,
     sectionCount: n => `${n} section${n === '1' ? '' : 's'}`,
     questionCount: n => `${n} question${n === '1' ? '' : 's'}`,
+    allPractice: n => `Tous les exercices · ${n}`,
+    taskDraw: n => `${n} questions disponibles`,
+    unitExam: 'examen d’unité',
+    boardAbout: (n, d) => ` (${n} leçons) — ${t(d)}`,
+    clockMinutes: n => `⏱ ${n} min`,
+    crumb: (name, rest) => `${t(name)} / ${rest}`,
     minuteCount: n => `${n} min`,
     dayCount: n => `${n} jour${n === '1' ? '' : 's'}`,
     timeCount: n => `${n} fois`,
@@ -152,6 +164,12 @@ const DYNAMIC = {
     exportDone: (c, t) => `Progreso exportado: ${c} capítulos / ${t} ejercicios.`,
     sectionCount: n => `${n} sección${n === '1' ? '' : 'es'}`,
     questionCount: n => `${n} pregunta${n === '1' ? '' : 's'}`,
+    allPractice: n => `Todos los ejercicios · ${n}`,
+    taskDraw: n => `${n} preguntas disponibles`,
+    unitExam: 'examen de unidad',
+    boardAbout: (n, d) => ` (${n} lecciones) — ${t(d)}`,
+    clockMinutes: n => `⏱ ${n} min`,
+    crumb: (name, rest) => `${t(name)} / ${rest}`,
     minuteCount: n => `${n} min`,
     dayCount: n => `${n} día${n === '1' ? '' : 's'}`,
     timeCount: n => `${n} ${n === '1' ? 'vez' : 'veces'}`,
@@ -201,6 +219,12 @@ const DYNAMIC = {
     exportDone: (c, t) => `已導出進度：${c} 節 / ${t} 題。`,
     sectionCount: n => `${n} 節`,
     questionCount: n => `${n} 題`,
+    allPractice: n => `全部練習 · ${n}`,
+    taskDraw: n => `${n} 題可抽`,
+    unitExam: '單元考試',
+    boardAbout: (n, d) => `（${n} 節）—— ${t(d)}`,
+    clockMinutes: n => `⏱ ${n} 分鐘`,
+    crumb: (name, rest) => `${t(name)} / ${rest}`,
     minuteCount: n => `${n} 分鐘`,
     dayCount: n => `${n} 天`,
     timeCount: n => `${n} 次`,
@@ -501,6 +525,7 @@ const OVERRIDE = {
     '提示：从报错的最后一行往上读，通常会告诉你错在哪一行、是哪类错误。': 'Consejo: lee desde la última línea hacia arriba; suele indicar la línea y el tipo de error.'
   },
   yue: {
+    '下一節 →': '下一節 →',
     '下一节': '下一節',
     '（先完成本节）': '（先完成呢一節）',
     '运行出错': '運行出錯',
@@ -637,6 +662,14 @@ function dynamicText(s) {
   if ((m = s.match(/^(\d+) \/ (\d+) 已通过$/))) return rules.taskProgress(m[1], m[2]);
   if ((m = s.match(/^(\d+) 节$/))) return rules.sectionCount(m[1]);
   if ((m = s.match(/^(\d+) 题$/))) return rules.questionCount(m[1]);
+  if ((m = s.match(/^全部练习 · (\d+)$/))) return rules.allPractice(m[1]);
+  if ((m = s.match(/^(\d+) 道题可抽$/))) return rules.taskDraw(m[1]);
+  if ((m = s.match(/^(📘 )?(.+) · 单元考试$/))) return `${m[1] || ''}${t(m[2])} · ${rules.unitExam}`;
+  if ((m = s.match(/^（(\d+) 节）—— (.+)$/))) return rules.boardAbout(m[1], m[2]);
+  if ((m = s.match(/^⏱ (\d+) 分钟$/))) return rules.clockMinutes(m[1]);
+  if ((m = s.match(/^(.+) \/ ((?:实战|爬虫|数据|Pygame) \d+)$/))) return `${t(m[1])} / ${t(m[2])}`;
+  if ((m = s.match(/^(Python 基础|Python 进阶|数据与算法|Web 与网络|工程实战|Pygame 游戏开发) \/ (.+)$/))) return rules.crumb(m[1], m[2]);
+  if ((m = s.match(/^· (.+)$/))) { const inner = t(m[1]); return inner !== m[1] ? '· ' + inner : null; }
   if ((m = s.match(/^(\d+) 分钟$/))) return rules.minuteCount(m[1]);
   if ((m = s.match(/^(\d+) 天$/))) return rules.dayCount(m[1]);
   if ((m = s.match(/^(\d+) 次$/))) return rules.timeCount(m[1]);
@@ -669,12 +702,19 @@ function localizeNode(node) {
   if (!dict || !node || node.nodeType !== 3) return false;
   const raw = node.nodeValue;
   if (!raw || !CJK.test(raw)) return false;
+  if (node.__i18nSeen === raw) return false;
   const lead = raw.match(/^\s*/)[0];
   const trail = raw.match(/\s*$/)[0];
   const core = raw.slice(lead.length, raw.length - trail.length);
+  // 粤语考试页的题号/题目名可能先由 t() 生成繁体，二次本地化不应再记为缺词。
+  if (current === 'yue' && (/^第 \d+ 題$/.test(plain(core)) || /^(?:(?:爬蟲|數據|Pygame) )?\d{2} · .+/.test(plain(core)))) {
+    node.__i18nSeen = raw;
+    return false;
+  }
   const dyn = dynamicText(plain(core));
-  if (dyn) {
+  if (dyn && dyn !== plain(core)) {
     node.nodeValue = lead + dyn + trail;
+    node.__i18nSeen = node.nodeValue;
     return true;
   }
   const next = lookup(plain(core));
@@ -694,6 +734,7 @@ function localizeNode(node) {
     if (nxt && nxt.nodeType === 1 && isLatinEnd && !trail) val = val + ' ';
   }
   node.nodeValue = val;
+  node.__i18nSeen = val;
   return true;
 }
 

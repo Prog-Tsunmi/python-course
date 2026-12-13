@@ -1,9 +1,11 @@
-// 课程总装：把五个板块合并成一条有序的章节链
+// 课程总装：把七个板块合并成一条有序的章节链
 import basic from './basic.js';
 import advanced from './advanced.js';
 import engineering from './engineering.js';
 import crawler from './crawler.js';
 import data from './data.js';
+import pygameCourse from './pygame.js';
+import apiCourse from './api.js';
 
 const meta = [
   { id: 'basic', name: 'Python 基础', tag: 'basics', desc: '从第一个 print 到面向对象与文件读写，零基础也能扎实走完。' },
@@ -11,6 +13,8 @@ const meta = [
   { id: 'engineering', name: '工程化与发布', tag: 'engineering', desc: '依赖管理、代码检查、测试、日志、打包发布——让项目能被别人用。' },
   { id: 'crawler', name: 'Python 爬虫', tag: 'crawler', desc: '从合规边界到 BeautifulSoup、翻页、接口、存储，最后完成一个书店项目。' },
   { id: 'data', name: 'Python 数据分析', tag: 'data', desc: 'pandas 清洗、筛选、分组、合并、可视化，用两个真实项目收尾。' },
+  { id: 'pygame', name: 'Pygame 游戏开发', tag: 'pygame', desc: '从 Surface、绘图、文字到精灵、碰撞、动画与完整小游戏，用浏览器里的 pygame-ce 学会游戏循环。' },
+  { id: 'api', name: 'API 接入实战', tag: 'api', desc: 'HTTP 与 REST、JSON、鉴权、重试、分页、缓存、幂等与 Webhook 签名，最后拼成一个可测的数据同步器。' },
 ];
 
 // 参考答案要能独立运行：把 starter 里「数据准备部分」（第一个占位符之前）带到答案前面
@@ -26,7 +30,7 @@ function withFixture(starter, solution) {
   return fixture + '\n\n' + solution;
 }
 
-const raw = { basic, advanced, engineering, crawler, data };
+const raw = { basic, advanced, engineering, crawler, data, pygame: pygameCourse, api: apiCourse };
 
 export const boards = meta.map(m => ({ ...m, chapters: [] }));
 

@@ -13,7 +13,7 @@ const codeStore = new Map();
 
 /* ============================== 站点版本 ============================== */
 // 与 package.json / sw.js 的缓存版本保持一致；版本号变化时同步更新这三处。
-const SITE_VERSION = '1.5.2';
+const SITE_VERSION = '1.7.0';
 // 1.4.0 起取消 Beta 频道：原先的 Beta 功能全部转为稳定版默认能力。
 document.documentElement.dataset.channel = 'stable';
 
@@ -571,7 +571,7 @@ function renderAbout() {
           <li><strong>笔记</strong>：每节正文底部都能写笔记，自动保存；在「笔记」页统一查看、删除和跳回原章节。</li>
           <li><strong>错题本</strong>：判题失败会自动收进错题本，记录失败原因与次数；同一道题通过后自动标记为已解决。</li>
           <li><strong>学习统计</strong>：查看通关章节、通过练习、连续学习天数、近 7 天正确率和活动柱状图。</li>
-          <li><strong>单元考 + 结业考</strong>：板块全部通关后解锁单元考，全部 54 节通关后解锁结业考；60% 通过，考试错题也会进入错题本。</li>
+          <li><strong>单元考 + 结业考</strong>：板块全部通关后解锁单元考，全部 78 节通关后解锁结业考；60% 通过，考试错题也会进入错题本。</li>
         </ul>
 
         <h2>判题与解锁规则</h2>
@@ -623,7 +623,7 @@ function renderAbout() {
           <li>页面只从本站和 jsDelivr 的 Pyodide 官方 CDN 加载资源，已启用 Content-Security-Policy 限制来源。</li>
         </ul>
 
-        <h2>五个板块</h2>
+        <h2>七大板块</h2>
         ${boards.map(b => `<p><strong>${b.name}</strong>（${b.chapters.length} 节）—— ${b.desc}</p>`).join('')}
 
         <p style="margin-top:32px"><a class="btn btn-primary" href="#/">开始学习 →</a></p>
@@ -669,7 +669,7 @@ function renderHome() {
       <span class="hero-eyebrow">从零基础到工程实践 · 闯关式学习</span>
       <h1>小白学 Python</h1>
       <p class="hero-sub">
-        五大板块、<strong>${chapters.length}</strong> 节课、<strong>${totalTasks}</strong> 道自动判题练习。
+        七大板块、<strong>${chapters.length}</strong> 节课、<strong>${totalTasks}</strong> 道自动判题练习。
         代码<strong>当场学、当场跑</strong>，做完整节练习就解锁下一节，像游戏通关一样把 Python 学扎实。
         不用装环境，浏览器里就能运行真正的 Python。
       </p>
@@ -1911,7 +1911,7 @@ function renderStats() {
         </section>
 
         <section class="dash-card card">
-          <div class="dash-card-head"><h2>五大板块进度</h2><span>按通关章节数计算</span></div>
+          <div class="dash-card-head"><h2>七大板块进度</h2><span>按通关章节数计算</span></div>
           <div class="board-bars">
             ${boards.map(b => {
               const d = b.chapters.filter(isChapterDone).length;
@@ -2083,7 +2083,7 @@ function renderExams() {
       <main class="dash-main">
         <div class="dash-head">
           <div><div class="crumb">单元考 + 结业考</div><h1>考试中心</h1>
-          <p>题目全部来自已学章节，提交后自动判题。单元考在整块学完后解锁；结业考在全部 54 节通关后解锁。自由版/复习版可以提前体验。</p></div>
+          <p>题目全部来自已学章节，提交后自动判题。单元考在整块学完后解锁；结业考在全部 78 节通关后解锁。自由版/复习版可以提前体验。</p></div>
           <div class="dash-actions"><a class="btn btn-sm" href="#/stats">看统计</a><a class="btn btn-primary btn-sm" href="#/wrong">错题本 ${progress.wrongCount() ? `<b>${progress.wrongCount()}</b>` : ''}</a></div>
         </div>
         <div class="exam-grid">
