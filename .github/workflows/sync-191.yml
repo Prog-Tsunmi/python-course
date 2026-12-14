@@ -38,7 +38,6 @@ jobs:
           git checkout origin/main -- .github/workflows
           TREE=$(git write-tree)
           echo "tree = $TREE"
-          git diff --stat origin/main $TREE | tail -5 || true
           NEW=$(git commit-tree "$TREE" -p "$BASE" -m "Release 1.9.1: site, deps and i18n hardening")
           echo "new commit = $NEW"
-          git push origin "$NEW:refs/heads/main"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$NEW:refs/heads/main"
