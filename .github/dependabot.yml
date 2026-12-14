@@ -1,0 +1,55 @@
+version: 2
+updates:
+  # 站点 / Capacitor 依赖（npm ci 用的就是这套锁文件）
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Hong_Kong"
+    open-pull-requests-limit: 5
+    versioning-strategy: "increase"
+    labels:
+      - "dependencies"
+      - "npm"
+    commit-message:
+      prefix: "deps"
+    groups:
+      capacitor-patch:
+        patterns:
+          - "@capacitor/*"
+        update-types:
+          - "patch"
+      dev-and-tooling:
+        dependency-type: "development"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      # Capacitor 大版本要同步重建 android 工程并回归测试，保持手动升级
+      - dependency-name: "@capacitor/*"
+        update-types:
+          - "version-update:semver-major"
+
+  # 工作流的 action 版本（已按 commit SHA 固定，靠这个 PR 来推进）
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:30"
+      timezone: "Asia/Hong_Kong"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "github-actions"
+    commit-message:
+      prefix: "ci"
+    groups:
+      actions-all:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
