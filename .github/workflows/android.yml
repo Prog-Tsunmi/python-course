@@ -1,6 +1,6 @@
 name: Build Android APK
 
-# 1.7.1：粤语术语订正版
+# 1.8.0：全站搜索（⌘K）版
 on:
   workflow_dispatch:
   push:
