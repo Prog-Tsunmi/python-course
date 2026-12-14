@@ -1,0 +1,40 @@
+name: One-time Docs Sync
+
+# 一次性：推送文档修改（不含 workflow 变更）。成功后删除本文件。
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/sync-docs.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch bundle and push
+        env:
+          BUNDLE_URL: https://aka.doubaocdn.com/s/6vAFF7wFEp
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          LOG=/tmp/sync.log
+          exec > >(tee -a "$LOG") 2>&1
+          trap 'rc=$?; tail -c 2000 "$LOG" | tr "\n" " " | sed "s/^/::error::sync failed: /" >&2; exit $rc' ERR
+          set -e
+          git -c advice.detachedHead=false checkout -B work origin/main
+          curl -sSL -o /tmp/docs.bundle "$BUNDLE_URL"
+          git fetch /tmp/docs.bundle HEAD:refs/remotes/release/docs
+          git -c user.name=sync -c user.email=sync@users.noreply.github.com rebase --onto origin/main $(git rev-parse release/docs^) release/docs
+          echo "HEAD=$(git rev-parse HEAD)"
+          git diff --stat origin/main HEAD | tail -3
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/main"
