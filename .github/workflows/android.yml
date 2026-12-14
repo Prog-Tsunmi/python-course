@@ -1,6 +1,6 @@
 name: Build Android APK
 
-# 1.9.0：浅色主题 / SRS 复习 / 每日目标 / 练习中心 / 编辑器增强 / 报告与证书
+# 1.9.x：浅色主题 / SRS 复习 / 每日目标 / 练习中心 / 编辑器增强 / 报告与证书
 on:
   workflow_dispatch:
   push:
@@ -14,25 +14,40 @@ on:
       - 'package.json'
       - '.github/workflows/android.yml'
 
+# 默认最小权限；发布 job 单独提权到 contents: write
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  apk:
-    if: ${{ !contains(github.event.head_commit.message, '[skip apk]') }}
+  build:
+    if: ${{ !contains(github.event.head_commit.message || '', '[skip apk]') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Resolve version
+        id: ver
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Set up Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
 
       - name: Set up Java 21
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: 21
@@ -64,7 +79,7 @@ jobs:
         run: node tools/patch-android.mjs
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4
         with:
           gradle-version: 8.11.1
 
@@ -73,27 +88,42 @@ jobs:
         run: gradle assembleDebug --no-daemon
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: python-course-stable-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
 
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download APK artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: python-course-stable-apk
+          path: dist
+
       - name: Publish stable APK to GitHub Release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
-          VERSION=$(node -p "require('./package.json').version")
+          if [ -z "${VERSION:-}" ]; then echo "无法确定版本号" >&2; exit 1; fi
           TAG="v${VERSION}-android"
           TITLE="小白学 Python · Android APK（v${VERSION}）"
-          NOTES="小白学 Python v${VERSION} 稳定版 APK：简体中文 / English / Français / Español / 粵語五语言，78 节课程与 165 道自动判题；本版新增浅色主题与阅读设置、错题间隔重复复习队列、每日目标与连续学习热力图、练习中心组卷、编辑器行号与快捷键、学习报告导出与通关证书。Copyright (c) 2026 tsunmi. Licensed under the Tsunmi Source Available License v3.5: https://github.com/Prog-Tsunmi/About-Me/blob/main/LICENSE"
+          NOTES="小白学 Python v${VERSION} 稳定版 APK：简体中文 / English / Français / Español / 粵語五语言，78 节课程与 165 道自动判题。Copyright (c) 2026 tsunmi. Licensed under the Tsunmi Source Available License v3.5: https://github.com/Prog-Tsunmi/About-Me/blob/main/LICENSE"
           RELEASE_FLAGS="--latest"
           case "$VERSION" in *-*) RELEASE_FLAGS="--prerelease" ;; esac
-          APK="android/app/build/outputs/apk/debug/app-debug.apk"
           ASSET="python-course-${VERSION}-debug.apk"
-          cp "$APK" "$ASSET"
+          cp dist/app-debug.apk "$ASSET"
           gh release view "$TAG" > /dev/null 2>&1 || \
             gh release create "$TAG" --title "$TITLE" --notes "$NOTES" $RELEASE_FLAGS
           gh release upload "$TAG" "$ASSET" --clobber
