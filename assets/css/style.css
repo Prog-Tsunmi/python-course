@@ -949,3 +949,301 @@ h2.is-focus{animation:focus-flash 1.6s ease}
   .search-bar{padding:14px}
   .search-input{font-size:16px}
 }
+
+/* ==========================================================================
+   阅读设置：正文字号与行高（只作用于课程正文与题目描述，代码块不受影响）
+   ========================================================================== */
+html{--reading-size:15.5px;--reading-lh:1.9}
+html[data-font-size="15"]{--reading-size:14.5px}
+html[data-font-size="16"]{--reading-size:15.5px}
+html[data-font-size="18"]{--reading-size:17px}
+html[data-line-height="compact"]{--reading-lh:1.62}
+html[data-line-height="normal"]{--reading-lh:1.9}
+html[data-line-height="loose"]{--reading-lh:2.15}
+.prose p{font-size:var(--reading-size);line-height:var(--reading-lh)}
+.prose ul,.prose ol{font-size:var(--reading-size);line-height:var(--reading-lh)}
+.prose li{margin:calc(var(--reading-lh) * 2px) 0}
+.task-prompt{font-size:calc(var(--reading-size) - .8px);line-height:calc(var(--reading-lh) - .05)}
+.lesson-intro p{font-size:var(--reading-size);line-height:var(--reading-lh)}
+
+/* ==========================================================================
+   外观入口 + 外观面板
+   ========================================================================== */
+.prefs-trigger{
+  display:flex;align-items:center;gap:6px;flex:none;
+  background:var(--raised);color:var(--fg-muted);
+  border:1px solid var(--line-strong);border-radius:999px;
+  padding:5px 10px;font-size:12px;line-height:1.4;cursor:pointer;
+  transition:border-color .18s ease,color .18s ease,background .18s ease;
+}
+.prefs-trigger:hover{color:var(--fg);border-color:var(--line-emphasis)}
+.prefs-trigger:focus-visible{outline:2px solid var(--accent-line);outline-offset:2px}
+.prefs-trigger-icon{font-size:12px;opacity:.85}
+body.prefs-open{overflow:hidden}
+
+.prefs-mask{
+  position:fixed;inset:0;z-index:118;
+  display:flex;align-items:flex-start;justify-content:center;
+  padding:10vh 16px 24px;background:rgba(2,6,24,.6);backdrop-filter:blur(6px);
+}
+.prefs-mask[hidden]{display:none}
+.prefs-card{
+  width:min(460px,100%);max-height:80vh;overflow-y:auto;
+  background:var(--surface);border:1px solid var(--line-strong);
+  border-radius:var(--radius);box-shadow:var(--shadow);padding:20px 22px;
+}
+.prefs-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px}
+.prefs-head h2{margin:0;font-size:17px;color:var(--fg)}
+.prefs-close{border:0;background:transparent;color:var(--fg-subtle);font-size:22px;line-height:1;cursor:pointer;padding:2px 8px;border-radius:8px}
+.prefs-close:hover{background:var(--raised);color:var(--fg)}
+.prefs-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.prefs-row:last-of-type{border-bottom:0}
+.prefs-row-col{flex-direction:column;align-items:flex-start;gap:8px}
+.prefs-label{font-size:13px;color:var(--fg-muted);min-width:64px}
+.prefs-seg{display:inline-flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--canvas)}
+.prefs-seg button{
+  border:0;background:transparent;color:var(--fg-subtle);font-size:12px;
+  padding:5px 12px;border-radius:999px;cursor:pointer;transition:background .16s,color .16s;
+}
+.prefs-seg button:hover{color:var(--fg);background:var(--raised)}
+.prefs-seg button.active{background:var(--accent-soft);color:var(--accent-strong);font-weight:640}
+.prefs-seg-sub{padding:3px;flex-wrap:wrap}
+.prefs-input{
+  width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--line-strong);
+  background:var(--canvas);color:var(--fg-body);font:13px/1.6 var(--font-sans);outline:none;
+}
+.prefs-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.prefs-note{margin:8px 0 0;font-size:11.5px;color:var(--fg-faint);line-height:1.7}
+@media(max-width:720px){
+  .prefs-mask{padding:0;align-items:stretch}
+  .prefs-card{width:100%;max-height:none;height:100%;border-radius:0;border:0;padding:18px 16px}
+  .prefs-trigger{padding:5px 8px}
+  .prefs-trigger-text{display:none}
+}
+
+/* 导航「复习」到期小圆点 */
+.nav-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--warn);margin-left:4px;vertical-align:middle}
+
+/* ==========================================================================
+   浅色主题：只覆盖页面级 token，代码编辑器与代码块仍保持深色，代码配色不失效
+   ========================================================================== */
+[data-theme="light"]{
+  --canvas:#f6f8fa;
+  --surface:#ffffff;
+  --raised:#eef1f6;
+  --raised-hover:#e3e8f0;
+
+  --fg:#0b1220;
+  --fg-body:#1f2937;
+  --fg-muted:#374151;
+  --fg-subtle:#556070;
+  --fg-faint:#8a94a6;
+
+  --line:#e4e9ef;
+  --line-strong:#cfd7e3;
+  --line-emphasis:#9aa7b8;
+
+  --accent:#00a97b;
+  --accent-strong:#00795a;
+  --accent-fainter:#0f8f6c;
+  --accent-soft:rgba(0,169,123,.10);
+  --accent-line:rgba(0,169,123,.30);
+
+  --danger:#d92d4b;
+  --danger-soft:rgba(217,45,75,.10);
+  --warn:#a15c00;
+  --warn-soft:rgba(217,119,6,.12);
+
+  --shadow:0 18px 42px -26px rgba(15,23,42,.30);
+}
+[data-theme="light"] body{background:var(--canvas);color:var(--fg-body)}
+[data-theme="light"] body::before{
+  background:
+    radial-gradient(900px 520px at 12% -8%, rgba(0,169,123,.10), transparent 70%),
+    radial-gradient(760px 420px at 92% 0%, rgba(0,150,255,.07), transparent 70%);
+}
+[data-theme="light"] .site-header{background:rgba(255,255,255,.86)}
+[data-theme="light"] .brand-mark{color:#03130f;box-shadow:0 0 18px rgba(0,169,123,.28)}
+[data-theme="light"] .hero h1{
+  background:linear-gradient(105deg,#0b1220 0%,#0a7f60 46%,#0e8ea8 80%,#2563eb 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+[data-theme="light"] .hero-eyebrow{color:var(--accent-strong)}
+[data-theme="light"] .demo-card{background:linear-gradient(180deg,#ffffff,#f7fbf9);border-color:var(--accent-line)}
+[data-theme="light"] .demo-head .dot-live{box-shadow:0 0 8px rgba(0,169,123,.55)}
+[data-theme="light"] .btn-primary{color:#03130f;box-shadow:0 10px 24px -14px rgba(0,169,123,.65)}
+[data-theme="light"] .btn-primary:hover{color:#03130f}
+[data-theme="light"] .btn-run:hover{background:rgba(0,169,123,.18);color:var(--accent-strong)}
+[data-theme="light"] .task-head{background:rgba(15,23,42,.03)}
+[data-theme="light"] .task.passed{background:linear-gradient(180deg,rgba(0,169,123,.07),var(--surface) 46%)}
+[data-theme="light"] .task-idx{color:#03130f;background:var(--accent)}
+[data-theme="light"] .pill-task,[data-theme="light"] .pill-diff{color:#8a5a00;border-color:rgba(180,120,0,.32);background:rgba(250,204,21,.16)}
+[data-theme="light"] .prose p code,[data-theme="light"] .task-prompt code,[data-theme="light"] .lesson-intro code,
+[data-theme="light"] .prose td code{color:#0f766e;background:rgba(13,148,136,.10);border-color:rgba(13,148,136,.22)}
+[data-theme="light"] .note-tip{background:rgba(0,169,123,.07)}
+[data-theme="light"] .note-warn{background:var(--warn-soft)}
+[data-theme="light"] .drawer{background:rgba(15,23,42,.035)}
+[data-theme="light"] .toast{background:rgba(255,255,255,.98);border-color:var(--accent-line)}
+[data-theme="light"] .boot-error{background:rgba(246,248,250,.96)}
+[data-theme="light"] .modal-mask,[data-theme="light"] .search-mask,[data-theme="light"] .prefs-mask{background:rgba(15,23,42,.38)}
+[data-theme="light"] .import-mode{background:#f8fafc}
+[data-theme="light"] .import-mode:has(input:checked){background:var(--accent-soft)}
+[data-theme="light"] .review-item{background:#f8fafc}
+[data-theme="light"] .insight-card{background:#ffffff}
+[data-theme="light"] .wrong-toolbar{background:#ffffff}
+[data-theme="light"] .calendar-cell{background:rgba(15,23,42,.05)}
+[data-theme="light"] .calendar-cell.lv-1{background:rgba(0,169,123,.20);border-color:rgba(0,169,123,.30)}
+[data-theme="light"] .calendar-cell.lv-2{background:rgba(0,169,123,.38);border-color:rgba(0,169,123,.48);color:#04231a}
+[data-theme="light"] .calendar-cell.lv-3{background:rgba(0,169,123,.62);border-color:rgba(0,169,123,.72);color:#ffffff}
+[data-theme="light"] .calendar-cell.lv-4{color:#ffffff}
+[data-theme="light"] .calendar-legend i.lv-1{background:rgba(0,169,123,.20)}
+[data-theme="light"] .calendar-legend i.lv-2{background:rgba(0,169,123,.38)}
+[data-theme="light"] .calendar-legend i.lv-3{background:rgba(0,169,123,.62)}
+[data-theme="light"] .exam-run-head{background:rgba(255,255,255,.94)}
+[data-theme="light"] .exam-result{background:linear-gradient(180deg,rgba(0,169,123,.09),var(--surface) 60%)}
+[data-theme="light"] .exam-result.fail{background:linear-gradient(180deg,rgba(217,45,75,.09),var(--surface) 60%)}
+[data-theme="light"] .search-close{background:var(--raised);color:var(--fg-subtle)}
+[data-theme="light"] .search-input{color:var(--fg)}
+[data-theme="light"] .search-item mark{background:rgba(0,169,123,.16);color:var(--accent-strong)}
+[data-theme="light"] .pill-warn{color:var(--warn);border-color:rgba(180,120,0,.32)}
+[data-theme="light"] .offline-home{background:linear-gradient(135deg,rgba(0,169,123,.09),var(--surface) 54%)}
+[data-theme="light"] .board-tabs a{background:var(--surface)}
+[data-theme="light"] .site-footer{color:#7c8798}
+
+/* ==========================================================================
+   SRS 复习队列
+   ========================================================================== */
+.review-intro-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.review-group{margin-bottom:16px}
+.review-group-head{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;color:var(--fg-muted)}
+.review-group-head b{color:var(--fg);font-size:13.5px}
+.review-group-head em{font-style:normal;font-family:var(--font-mono);font-size:11px;color:var(--fg-faint)}
+.srs-row{
+  display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:8px;
+  border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);
+}
+.srs-main{flex:1;min-width:0}
+.srs-title{color:var(--fg);font-size:13.5px;font-weight:560}
+.srs-sub{margin-top:3px;font-size:11.5px;color:var(--fg-faint);font-family:var(--font-mono)}
+.srs-box{flex:none;display:flex;gap:3px;align-items:center}
+.srs-box i{display:block;width:7px;height:14px;border-radius:2px;background:var(--raised);border:1px solid var(--line-strong)}
+.srs-box i.on{background:var(--accent);border-color:var(--accent)}
+.srs-actions{flex:none;display:flex;gap:6px}
+.srs-due-time{font-family:var(--font-mono);font-size:11px;color:var(--fg-subtle)}
+@media(max-width:720px){
+  .review-intro-strip{grid-template-columns:1fr}
+  .srs-row{flex-wrap:wrap}
+  .srs-actions{width:100%;justify-content:flex-end}
+}
+
+/* ==========================================================================
+   每日目标 + 学习热力图
+   ========================================================================== */
+.goal-strip{
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  max-width:1180px;margin:20px auto 0;padding:14px 20px;
+}
+.goal-main{flex:1;min-width:220px}
+.goal-title{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--fg-muted)}
+.goal-title b{color:var(--fg);font-family:var(--font-mono);font-size:15px}
+.goal-track{height:8px;border-radius:999px;background:var(--raised);overflow:hidden;margin-top:9px}
+.goal-track i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#00d2ef);transition:width .4s ease}
+.goal-meta{font-size:11.5px;color:var(--fg-faint);margin-top:7px}
+.goal-badge{
+  flex:none;font-size:11.5px;font-family:var(--font-mono);
+  border:1px solid var(--accent-line);background:var(--accent-soft);color:var(--accent-strong);
+  border-radius:999px;padding:5px 11px;
+}
+.goal-badge.is-done{border-color:var(--accent);background:var(--accent);color:#03130f;font-weight:700}
+.goal-badge.is-idle{border-color:var(--line-strong);background:transparent;color:var(--fg-subtle)}
+.streak-flame{font-family:var(--font-mono);font-size:12px;color:var(--warn)}
+
+.heatmap-wrap{overflow-x:auto;padding-bottom:4px}
+.heatmap{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,12px);gap:3px;min-width:0}
+.heatmap i{display:block;width:12px;height:12px;border-radius:2px;background:rgba(148,163,184,.16);border:1px solid transparent}
+.heatmap i.lv-1{background:rgba(0,169,123,.28)}
+.heatmap i.lv-2{background:rgba(0,169,123,.48)}
+.heatmap i.lv-3{background:rgba(0,169,123,.70)}
+.heatmap i.lv-4{background:var(--accent)}
+.heatmap i.is-today{outline:1px solid var(--accent-strong);outline-offset:1px}
+.heatmap-foot{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:11px;color:var(--fg-faint);flex-wrap:wrap}
+.heatmap-legend{display:flex;align-items:center;gap:4px}
+.heatmap-legend i{width:10px;height:10px;border-radius:2px;display:inline-block;background:rgba(148,163,184,.16)}
+.heatmap-legend i.lv-1{background:rgba(0,169,123,.28)}
+.heatmap-legend i.lv-2{background:rgba(0,169,123,.48)}
+.heatmap-legend i.lv-3{background:rgba(0,169,123,.70)}
+.heatmap-legend i.lv-4{background:var(--accent)}
+
+/* ==========================================================================
+   练习中心
+   ========================================================================== */
+.practice-panel{padding:16px 18px;margin-bottom:14px}
+.practice-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--fg-subtle);margin-bottom:10px}
+.practice-row:last-child{margin-bottom:0}
+.practice-row label{display:flex;align-items:center;gap:6px}
+.practice-row select{background:var(--raised);border:1px solid var(--line-strong);color:var(--fg);border-radius:8px;padding:5px 8px;font-size:11.5px;font-family:inherit}
+.practice-summary{font-family:var(--font-mono);color:var(--fg-subtle);font-size:11.5px;margin-left:auto}
+.practice-summary b{color:var(--accent-strong)}
+.practice-round{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;font-size:12px;color:var(--fg-subtle)}
+.practice-round b{font-family:var(--font-mono);color:var(--fg)}
+.practice-empty{margin:0;color:var(--fg-faint);font-size:12.5px}
+
+/* ==========================================================================
+   编辑器：行号 + 增强提示
+   ========================================================================== */
+.editor{position:relative}
+.ed-body{display:flex;align-items:stretch;background:var(--code-bg);overflow:hidden}
+.ed-gutter{
+  flex:none;padding:14px 6px 14px 10px;text-align:right;user-select:none;
+  font-family:var(--font-mono);font-size:12px;line-height:1.8;color:#4b5263;
+  background:#0d0d15;border-right:1px solid #2a2a3c;overflow:hidden;
+  min-width:34px;white-space:pre;
+}
+.ed-gutter span{display:block}
+.ed-gutter span.is-active{color:#a6adc8}
+.ed-area{padding-left:12px}
+.ed-area.tab-inserting{caret-color:var(--accent)}
+.ed-tip{margin:0;padding:6px 14px 8px;font-size:11px;color:var(--fg-faint);background:var(--code-bar);border-top:1px solid #2a2a3c}
+.ed-tip kbd{
+  font-family:var(--font-mono);font-size:10px;padding:1px 4px;border-radius:4px;
+  background:rgba(255,255,255,.07);border:1px solid #33334a;color:#cdd6f4;
+}
+.ed-tip.is-slow{color:var(--warn)}
+.run-time{font-family:var(--font-mono);font-size:11px;color:var(--fg-faint);margin-left:auto}
+@media(max-width:720px){
+  .ed-gutter{display:none}
+  .ed-tip{font-size:10.5px;padding:5px 10px 6px}
+}
+
+/* ==========================================================================
+   报告与通关证书
+   ========================================================================== */
+.report-actions{display:flex;gap:8px;flex-wrap:wrap}
+.cert-card{padding:20px 22px;margin-bottom:14px}
+.cert-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.cert-head h2{margin:0;font-size:16px;color:var(--fg)}
+.cert-preview{width:100%;max-width:640px;border-radius:12px;border:1px solid var(--line);display:block;margin:0 auto 12px;background:#0b1220}
+.cert-locked{padding:16px;border:1px dashed var(--line-strong);border-radius:12px;color:var(--fg-subtle);font-size:12.5px;line-height:1.8}
+.cert-locked ul{margin:6px 0 0;padding-left:18px}
+.cert-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+
+@media print{
+  .site-header,.site-footer,.dash-actions,.dash-card-head a,.report-actions,.cert-actions,.prefs-trigger,.search-trigger{display:none!important}
+  body{background:#fff;color:#111}
+  body::before{display:none}
+  .dashboard,.dash-shell{max-width:none;padding:0}
+  .card,.stat-card,.dash-card{border-color:#d8dde5;background:#fff;box-shadow:none}
+  .stat-card b,.dash-card h2,.dash-head h1{color:#111}
+  .stat-card span,.stat-card i,.dash-card-head span{color:#4b5563}
+}
+
+/* 编辑器：行号与输入区同一行布局，输入区吃掉剩余宽度 */
+.ed-body{display:flex;align-items:stretch}
+.ed-body .ed-area{flex:1;min-width:0;resize:vertical}
+
+/* 统计页复习计划：与四张主洞察卡区分开，避免样式与计数互相干扰 */
+.srs-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:4px}
+.srs-stat{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.srs-stat span{font-size:12px;color:var(--fg-subtle)}
+.srs-stat b{font-size:20px;color:var(--fg);font-variant-numeric:tabular-nums}
+.srs-stat i{font-size:11px;color:var(--fg-subtle);font-style:normal}

@@ -1,7 +1,7 @@
 /* 小白学 Python · 离线 Service Worker
    缓存站点外壳，并按需缓存 Pyodide 核心运行时与课程依赖。
    稳定版默认注册本文件，提供完整的离线课程与 Python 运行环境。 */
-const CACHE = 'pycourse-v1.8.0';
+const CACHE = 'pycourse-v1.9.0';
 const PY_VERSION = 'v0.26.4';
 const PY_BASE = `https://gcore.jsdelivr.net/pyodide/${PY_VERSION}/full/`;
 const SHELL = [
@@ -17,6 +17,12 @@ const SHELL = [
   './assets/js/pyRunner.js',
   './assets/js/pyWorker.js',
   './assets/js/search.js',
+  './assets/js/theme-boot.js',
+  './assets/js/prefs.js',
+  './assets/js/editor.js',
+  './assets/js/practice.js',
+  './assets/js/i18n.js',
+  './assets/js/report.js',
   './assets/i18n/en.js',
   './assets/i18n/fr.js',
   './assets/i18n/es.js',

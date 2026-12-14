@@ -689,6 +689,132 @@ function plain(s) {
   return String(s || '').replace(/\s+/g, ' ').trim();
 }
 
+/* 带数字的复合文案：这类文字会在运行时拼出不同的数字组合，静态词典匹配不到，
+   所以按语言写成模板函数，由 tn(name, ...args) 直接产出已本地化的完整句子。 */
+const NUM_TEMPLATES = {
+  zh: {
+    dueSoon: () => '随时',
+    dueNow: () => '刚刚到期',
+    duePastHours: (n) => `${n} 小时前到期`,
+    duePastDays: (n) => `${n} 天前到期`,
+    dueInHours: (n) => `${n} 小时后`,
+    dueInDays: (n) => `${n} 天后`,
+    streakLine: (n) => `🔥 连续 ${n} 天`,
+    gapLeft: (n, unit) => `还差 ${n} ${unit}`,
+    dueBadge: (n) => `待复习 ${n}`,
+    heatFoot: (a, b) => `最近 12 周有 ${a} 天在学习，累计 ${b} 次操作`,
+    dueCount: (n) => `${n} 道到期`,
+    itemCount: (n) => `${n} 道`,
+    wrongLine: (c, due) => `错 ${c} 次 · ${due}`,
+    submitCount: (n) => `${n} 次提交`,
+    roundPos: (i, total) => `第 ${i} / ${total} 题`,
+    roundPass: (n) => `本轮通过 ${n}`,
+    accuracy: (p) => `正确率 ${p}%`,
+    certGap: (a, b) => `还差 ${a} 节 + ${b} 张试卷`,
+    certChapters: (t, cur) => `全部 ${t} 节课程通关（当前 ${cur} 节）`,
+    certExams: (need, got, total) => `至少 ${need} 套试卷通过（当前 ${got} 套，共 ${total} 套）`,
+    poolCount: (n) => `可抽题库 ${n} 道`
+  },
+  en: {
+    dueSoon: () => 'Anytime',
+    dueNow: () => 'Due now',
+    duePastHours: (n) => `Due ${n}h ago`,
+    duePastDays: (n) => `Due ${n}d ago`,
+    dueInHours: (n) => `in ${n}h`,
+    dueInDays: (n) => `in ${n}d`,
+    streakLine: (n) => `🔥 ${n}-day streak`,
+    gapLeft: (n, unit) => `${n} ${unit} to go`,
+    dueBadge: (n) => `${n} due`,
+    heatFoot: (a, b) => `${a} active days in the last 12 weeks · ${b} actions`,
+    dueCount: (n) => `${n} due`,
+    itemCount: (n) => `${n}`,
+    wrongLine: (c, due) => `Missed ${c}× · ${due}`,
+    submitCount: (n) => `${n} submissions`,
+    roundPos: (i, total) => `Question ${i} / ${total}`,
+    roundPass: (n) => `${n} passed this round`,
+    accuracy: (p) => `Accuracy ${p}%`,
+    certGap: (a, b) => `${a} lessons + ${b} exams to go`,
+    certChapters: (t, cur) => `Complete all ${t} lessons (now ${cur})`,
+    certExams: (need, got, total) => `Pass at least ${need} exams (now ${got} of ${total})`,
+    poolCount: (n) => `${n} questions available`
+  },
+  fr: {
+    dueSoon: () => 'Quand vous voulez',
+    dueNow: () => 'À réviser maintenant',
+    duePastHours: (n) => `Due depuis ${n} h`,
+    duePastDays: (n) => `Due depuis ${n} j`,
+    dueInHours: (n) => `dans ${n} h`,
+    dueInDays: (n) => `dans ${n} j`,
+    streakLine: (n) => `🔥 ${n} jours d’affilée`,
+    gapLeft: (n, unit) => `encore ${n} ${unit}`,
+    dueBadge: (n) => `${n} à réviser`,
+    heatFoot: (a, b) => `${a} jours actifs sur 12 semaines · ${b} actions`,
+    dueCount: (n) => `${n} à réviser`,
+    itemCount: (n) => `${n}`,
+    wrongLine: (c, due) => `Erreur ${c}× · ${due}`,
+    submitCount: (n) => `${n} soumissions`,
+    roundPos: (i, total) => `Question ${i} / ${total}`,
+    roundPass: (n) => `${n} validées cette série`,
+    accuracy: (p) => `Précision ${p} %`,
+    certGap: (a, b) => `${a} leçons + ${b} examens restants`,
+    certChapters: (t, cur) => `Terminer les ${t} leçons (actuellement ${cur})`,
+    certExams: (need, got, total) => `Réussir au moins ${need} examens (actuellement ${got} sur ${total})`,
+    poolCount: (n) => `${n} questions disponibles`
+  },
+  es: {
+    dueSoon: () => 'Cuando quieras',
+    dueNow: () => 'Para repasar ahora',
+    duePastHours: (n) => `Pendiente desde hace ${n} h`,
+    duePastDays: (n) => `Pendiente desde hace ${n} d`,
+    dueInHours: (n) => `en ${n} h`,
+    dueInDays: (n) => `en ${n} d`,
+    streakLine: (n) => `🔥 ${n} días seguidos`,
+    gapLeft: (n, unit) => `faltan ${n} ${unit}`,
+    dueBadge: (n) => `${n} por repasar`,
+    heatFoot: (a, b) => `${a} días activos en 12 semanas · ${b} acciones`,
+    dueCount: (n) => `${n} por repasar`,
+    itemCount: (n) => `${n}`,
+    wrongLine: (c, due) => `Fallada ${c}× · ${due}`,
+    submitCount: (n) => `${n} envíos`,
+    roundPos: (i, total) => `Pregunta ${i} / ${total}`,
+    roundPass: (n) => `${n} superadas en esta ronda`,
+    accuracy: (p) => `Precisión ${p}%`,
+    certGap: (a, b) => `faltan ${a} lecciones + ${b} exámenes`,
+    certChapters: (t, cur) => `Completar las ${t} lecciones (ahora ${cur})`,
+    certExams: (need, got, total) => `Aprobar al menos ${need} exámenes (ahora ${got} de ${total})`,
+    poolCount: (n) => `${n} preguntas disponibles`
+  },
+  yue: {
+    dueSoon: () => '隨時',
+    dueNow: () => '啱啱到期',
+    duePastHours: (n) => `${n} 個鐘前到期`,
+    duePastDays: (n) => `${n} 日前到期`,
+    dueInHours: (n) => `${n} 個鐘後`,
+    dueInDays: (n) => `${n} 日後`,
+    streakLine: (n) => `🔥 連續 ${n} 日`,
+    gapLeft: (n, unit) => `仲差 ${n} ${unit}`,
+    dueBadge: (n) => `待複習 ${n}`,
+    heatFoot: (a, b) => `最近 12 個星期有 ${a} 日喺度學，累計 ${b} 次操作`,
+    dueCount: (n) => `${n} 道到期`,
+    itemCount: (n) => `${n} 道`,
+    wrongLine: (c, due) => `錯 ${c} 次 · ${due}`,
+    submitCount: (n) => `${n} 次提交`,
+    roundPos: (i, total) => `第 ${i} / ${total} 題`,
+    roundPass: (n) => `本輪通過 ${n}`,
+    accuracy: (p) => `正確率 ${p}%`,
+    certGap: (a, b) => `仲差 ${a} 節 + ${b} 張試卷`,
+    certChapters: (t, cur) => `全部 ${t} 節課程通關（而家 ${cur} 節）`,
+    certExams: (need, got, total) => `最少 ${need} 套試卷通過（而家 ${got} 套，共 ${total} 套）`,
+    poolCount: (n) => `可抽題庫 ${n} 道`
+  }
+};
+
+export function tn(name, ...args) {
+  const table = NUM_TEMPLATES[getLang()] || NUM_TEMPLATES.zh;
+  const fn = table[name] || NUM_TEMPLATES.zh[name];
+  return typeof fn === 'function' ? fn(...args) : '';
+}
+
 export function t(text) {
   if (!dict || !text) return text;
   const key = plain(text);

@@ -6,7 +6,7 @@
 
 站点内置「使用说明」页（`#/about`），用一句话讲清怎么判题、怎么解锁、有哪些限制。
 
-## 多语言（1.5.0 起，1.7.0 API 接入课程版）
+## 多语言（1.5.0 起，1.9.0 补齐新功能文案）
 
 站点内置简体中文、English、Français、Español、粵語五种界面语言。语言包在构建期固化到 `assets/i18n/*.js`，不在运行时调用在线翻译，离线 PWA、CSP 与隐私边界不变。
 
@@ -15,6 +15,8 @@
 - 代码块、判题脚本、运行输出、输入框等不参与翻译；`PRE / CODE / TEXTAREA / INPUT` 等内容保持原样。
 
 ## 稳定版功能
+- **1.9.0 新增六项**：浅色主题与阅读设置（字号 15/16/18、行高三档，偏好独立存 `pycourse.prefs`，与学习进度分离）；错题间隔重复队列（1/3/7/21/45 天五档，连续答对 5 轮毕业，复习页 `#/review`）；每日目标与连续学习（目标条、🔥 连续天数、12 周 84 格热力图）；练习中心（`#/practice`，按板块/难度/题量/筛选组卷，一轮一结）；编辑器增强（行号、Tab/Shift+Tab 缩进、`Ctrl+/` 注释、括号引号配对、耗时显示）；学习报告导出（`.md`）与通关证书（Canvas 生成 PNG，需 78 节全通过 + ≥6 套试卷通过）。
+
 
 站点在 1.4.0 起只保留一个稳定版，不再提供 Beta 频道切换，原 Beta 功能全部转为默认能力：
 
@@ -86,7 +88,7 @@ python-course/
 - App 仍然是同一个静态站点，运行在系统 WebView 里；`localStorage` 进度、笔记、错题和考试记录会保存在 App 沙盒中。
 - `npm run build:mobile` 把 `index.html`、`assets/`、`content/` 复制到 `www/`，不注入任何频道变量。
 - GitHub Actions 工作流 `.github/workflows/android.yml` 会安装 Node 22、Java 21、Android SDK，临时生成 `android/` 工程并执行 `gradle assembleDebug`，上传 `app-debug.apk` 作为 Actions artifact。
-- APK 与网站同源同功能，首次启动即进入稳定版；版本由 `package.json` 驱动，当前为 `1.7.0`，发布为 `v1.7.0-android`；本机可用 `npm run android:apk` 一并完成网页同步、版本写入与 APK 构建。
+- APK 与网站同源同功能，首次启动即进入稳定版；版本由 `package.json` 驱动，当前为 `1.9.0`，发布为 `v1.9.0-android`；本机可用 `npm run android:apk` 一并完成网页同步、版本写入与 APK 构建。
 - 手动构建（本机需 Java 17+、Android SDK 35）：
 
 ```bash

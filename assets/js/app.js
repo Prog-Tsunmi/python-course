@@ -3,8 +3,12 @@ import { exams, examById } from '../../content/exams.js';
 import { highlightPython } from './highlight.js';
 import { progress } from './progress.js';
 import { execute, setStatusHandler } from './pyRunner.js';
-import { initI18n, setupLocalizer, t, LANGS, getLang } from './i18n.js';
+import { initI18n, setupLocalizer, t, tn, LANGS, getLang } from './i18n.js';
 import { initSearch } from './search.js';
+import { prefsApi, initPrefs, openPrefs, closePrefs } from './prefs.js';
+import { enhanceEditor, showRunTime, refreshGutter } from './editor.js';
+import { buildRound, collectTasks } from './practice.js';
+import { buildReportMarkdown, downloadReport, renderCertificate, certificateStatus, downloadCertificate } from './report.js';
 
 const view = document.getElementById('view');
 const toastEl = document.getElementById('toast');
@@ -14,7 +18,7 @@ const codeStore = new Map();
 
 /* ============================== 站点版本 ============================== */
 // 与 package.json / sw.js 的缓存版本保持一致；版本号变化时同步更新这三处。
-const SITE_VERSION = '1.8.0';
+const SITE_VERSION = '1.9.0';
 // 1.4.0 起取消 Beta 频道：原先的 Beta 功能全部转为稳定版默认能力。
 document.documentElement.dataset.channel = 'stable';
 
@@ -36,6 +40,10 @@ const pwaState = {
 let swRegistration = null;
 let wrongView = { board: 'all', sort: 'recent', showResolved: false };
 let quizState = { source: 'all', taskId: null, done: 0, tried: 0 };
+// 练习中心：本轮抽题只存在内存里，刷新即重置
+let practiceState = { board: 'all', level: 'all', size: 10, filter: 'all', picked: [], index: 0, done: 0, tried: 0, started: false };
+// SRS 复习视图筛选
+let reviewView = { board: 'all' };
 
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
@@ -690,6 +698,8 @@ function renderHome() {
       </div>
     </section>
 
+    ${renderGoalStrip()}
+
     ${renderOfflinePanel()}
 
     <section class="demo-wrap">
@@ -1051,8 +1061,12 @@ function renderTask(task, opts = {}) {
             <span>python</span>
             <span class="ed-pos"></span>
           </div>
-          <textarea class="ed-area" spellcheck="false" autocapitalize="off" autocomplete="off"
-            aria-label="代码编辑器" placeholder="# 在这里写代码"></textarea>
+          <div class="ed-body">
+            <div class="ed-gutter" aria-hidden="true"></div>
+            <textarea class="ed-area" spellcheck="false" autocapitalize="off" autocomplete="off"
+              aria-label="代码编辑器" placeholder="# 在这里写代码"></textarea>
+          </div>
+          <p class="ed-tip">Tab 缩进 · Ctrl+/ 注释 · Ctrl+Enter 判题</p>
           <div class="ed-out" hidden></div>
         </div>
       </div>
@@ -1082,41 +1096,20 @@ function bindEditorEvents() {
   view.querySelectorAll('.task').forEach(wrap => {
     const ta = wrap.querySelector('.ed-area');
     if (!ta) return;
-    ta.addEventListener('input', () => {
-      autoGrow(ta);
-      syncEditorChrome(wrap, ta);
+    const saveDraft = () => {
       // 示例题不写入正式草稿；正式题立即更新内存，落盘由 progress 合并写入，刷新/关页不丢最后输入
       if (wrap.dataset.demo !== '1' && wrap.dataset.exam !== '1') progress.setDraft(wrap.dataset.task, ta.value);
+    };
+    ta.addEventListener('input', () => {
+      autoGrow(ta);
+      saveDraft();
     });
-    ta.addEventListener('keydown', (e) => {
-      if (e.key === 'Tab') {
-        e.preventDefault();
-        const v = ta.value, s0 = ta.selectionStart, s1 = ta.selectionEnd;
-        const lineStart = v.lastIndexOf('\n', s0 - 1) + 1;
-        const nlAfter = v.indexOf('\n', s1);
-        const lineEnd = nlAfter === -1 ? v.length : nlAfter;
-        const block = v.slice(lineStart, lineEnd);
-        if (e.shiftKey) {
-          const removed = block.split('\n').map(l => {
-            const m = l.match(/^ {1,4}/);
-            return m ? l.slice(m[0].length) : l;
-          });
-          const nb = removed.join('\n');
-          ta.value = v.slice(0, lineStart) + nb + v.slice(lineEnd);
-          ta.selectionStart = ta.selectionEnd = Math.max(lineStart, s0 - (block.length - nb.length));
-        } else {
-          const nb = block.split('\n').map(l => '    ' + l).join('\n');
-          ta.value = v.slice(0, lineStart) + nb + v.slice(lineEnd);
-          ta.selectionStart = s0 + 4;
-          ta.selectionEnd = s1 + (nb.length - block.length);
-        }
+    enhanceEditor(ta, wrap, {
+      onChange: () => {
         autoGrow(ta);
-        syncEditorChrome(wrap, ta);
-        // Tab 是程序化改值，不会触发 input 事件；显式同步草稿，避免缩进后刷新丢失
-        if (wrap.dataset.demo !== '1' && wrap.dataset.exam !== '1') progress.setDraft(wrap.dataset.task, ta.value);
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        e.preventDefault();
+        saveDraft();
+      },
+      onSubmit: () => {
         if (wrap.dataset.exam === '1') judgeExamTask(wrap); else judgeTask(wrap);
       }
     });
@@ -1130,10 +1123,7 @@ function autoGrow(ta) {
 }
 
 function syncEditorChrome(wrap, ta) {
-  const pos = wrap.querySelector('.ed-pos');
-  if (!pos) return;
-  const lines = ta.value.split('\n').length;
-  pos.textContent = `${lines} 行 · ${ta.value.length} 字符`;
+  refreshGutter(ta, wrap);
 }
 
 function taskObjOf(wrap) {
@@ -1195,6 +1185,7 @@ async function judgeTask(wrap) {
   const runBtn = wrap.querySelector('[data-act="run-task"]');
   judgeBtn.disabled = true;
   if (runBtn) runBtn.disabled = true;
+  const startedAt = performance.now();
   setOut(wrap, `<span class="o-label">${t('判题中')}</span>${pyStatusText()}`, '');
 
   try {
@@ -1246,6 +1237,7 @@ async function judgeTask(wrap) {
     wrap.dataset.busy = '0';
     judgeBtn.disabled = false;
     if (runBtn) runBtn.disabled = false;
+    showRunTime(wrap, performance.now() - startedAt);
   }
 }
 
@@ -1288,6 +1280,7 @@ async function runTaskOnly(wrap) {
   const judgeBtn = wrap.querySelector('[data-act="judge-task"]');
   btn.disabled = true;
   if (judgeBtn) judgeBtn.disabled = true;
+  const startedAt = performance.now();
   setOut(wrap, `<span class="o-label">${t('运行中')}</span>${pyStatusText()}`, '');
   try {
     const res = await execute(ta.value, { packages: packagesOf(data.task, data.chapter) });
@@ -1303,6 +1296,7 @@ async function runTaskOnly(wrap) {
   } finally {
     btn.disabled = false;
     if (judgeBtn) judgeBtn.disabled = false;
+    showRunTime(wrap, performance.now() - startedAt);
   }
 }
 
@@ -1327,9 +1321,31 @@ function onTaskPassed(wrap, task, chapter, demo) {
   progress.clearWrong(task.id);
   progress.recordActivity('pass');
   const onQuiz = location.hash.startsWith('#/quiz');
+  const roundCtx = practiceState.started ? practiceCurrent() : null;
+  const inRound = !!(roundCtx && roundCtx.task && roundCtx.task.id === task.id);
+  const onPractice = location.hash.startsWith('#/practice') || inRound;
   if (onQuiz) {
     quizState.done += 1;
     toast('✓ 这题通过了，可以换下一题');
+  }
+  if (onPractice) {
+    practiceState.tried += 1;
+    practiceState.done += 1;
+    practiceState.index += 1;
+    if (!live) return;
+    const foot = wrap.querySelector('.task-foot');
+    if (foot && !foot.querySelector('[data-act="practice-next"]')) {
+      const next = document.createElement('button');
+      next.className = 'btn btn-primary btn-sm';
+      next.dataset.act = 'practice-next';
+      next.textContent = practiceState.index >= practiceState.picked.length ? '查看本轮小结 →' : '下一题 →';
+      next.onclick = () => {
+        if (location.hash.startsWith('#/practice')) route(true);
+        else gotoPracticeTask();
+      };
+      foot.appendChild(next);
+    }
+    return;
   }
   if (live) {
     markTaskUI(wrap, task, true);
@@ -1517,6 +1533,65 @@ function bindCommonEvents() {
       pickQuizTask(quizPool());
       route(true);
     };
+  });
+
+  /* ---------- 外观面板 / 报告 / 证书 ---------- */
+  document.querySelectorAll('[data-act="open-prefs"]').forEach(btn => {
+    btn.onclick = () => openPrefs();
+  });
+  document.querySelectorAll('[data-act="export-report"]').forEach(btn => {
+    btn.onclick = () => {
+      downloadReport();
+      toast('学习报告已导出（.md）');
+    };
+  });
+  document.querySelectorAll('[data-act="print-report"]').forEach(btn => {
+    btn.onclick = () => window.print();
+  });
+  document.querySelectorAll('[data-act="download-cert"]').forEach(btn => {
+    btn.onclick = () => {
+      downloadCertificate();
+      toast('证书已导出（PNG）');
+    };
+  });
+
+  /* ---------- 复习队列 ---------- */
+  const reviewBoard = view.querySelector('[data-review-board]');
+  if (reviewBoard) reviewBoard.onchange = () => { reviewView.board = reviewBoard.value; route(true); };
+  document.querySelectorAll('[data-act="review-start"]').forEach(btn => {
+    btn.onclick = () => {
+      const n = startReviewRound();
+      if (!n) { toast('今天没有到期的题目', 'warn'); return; }
+      gotoPracticeTask();
+    };
+  });
+
+  /* ---------- 练习中心 ---------- */
+  const pBoard = view.querySelector('[data-practice-board]');
+  if (pBoard) pBoard.onchange = () => { practiceState.board = pBoard.value; practiceState.started = false; practiceState.picked = []; route(true); };
+  const pLevel = view.querySelector('[data-practice-level]');
+  if (pLevel) pLevel.onchange = () => { practiceState.level = pLevel.value; practiceState.started = false; practiceState.picked = []; route(true); };
+  document.querySelectorAll('[data-act="practice-size"]').forEach(btn => {
+    btn.onclick = () => { practiceState.size = Number(btn.dataset.size) || 0; practiceState.started = false; practiceState.picked = []; route(true); };
+  });
+  document.querySelectorAll('[data-act="practice-filter"]').forEach(btn => {
+    btn.onclick = () => { practiceState.filter = btn.dataset.filter || 'all'; practiceState.started = false; practiceState.picked = []; route(true); };
+  });
+  document.querySelectorAll('[data-act="practice-start"]').forEach(btn => {
+    btn.onclick = () => {
+      const round = startPracticeRound();
+      if (!round.picked.length) { toast('这个条件下没有可抽的题，换个筛选试试', 'warn'); }
+      route(true);
+    };
+  });
+  document.querySelectorAll('[data-act="practice-skip"]').forEach(btn => {
+    btn.onclick = () => {
+      if (practiceState.index < practiceState.picked.length) practiceState.index += 1;
+      route(true);
+    };
+  });
+  document.querySelectorAll('[data-act="practice-reset"]').forEach(btn => {
+    btn.onclick = () => { practiceState.started = false; practiceState.picked = []; practiceState.index = 0; route(true); };
   });
 }
 
@@ -1863,6 +1938,9 @@ function renderStats() {
   const failed = activity.reduce((n, d) => n + d.fails, 0);
   const accuracy = passed + failed ? Math.round((passed / (passed + failed)) * 100) : 0;
   const calendar = studyCalendar(28);
+  const dueCount = progress.dueCount();
+  const upcomingCount = progress.upcomingList().length;
+  const graduatedCount = progress.graduatedList().length;
   const weakest = boards
     .map(b => ({ name: b.name, done: b.chapters.filter(isChapterDone).length, total: b.chapters.length, pct: Math.round((b.chapters.filter(isChapterDone).length / b.chapters.length) * 100) }))
     .sort((a, b) => a.pct - b.pct)[0];
@@ -1950,15 +2028,32 @@ function renderStats() {
         </section>
 
         <section class="dash-card card">
+          <div class="dash-card-head"><h2>学习热力图</h2><span>最近 12 周 · 每周一列</span></div>
+          ${renderHeatmap()}
+        </section>
+
+        <section class="dash-card card">
+          <div class="dash-card-head"><h2>复习计划</h2><a href="#/review">去复习 →</a></div>
+          <div class="insight-strip srs-strip">
+            <div class="srs-stat"><span>今日到期</span><b>${dueCount}</b><i>答错的题按间隔回来</i></div>
+            <div class="srs-stat"><span>已安排</span><b>${upcomingCount}</b><i>还没到期的复习</i></div>
+            <div class="srs-stat"><span>已毕业</span><b>${graduatedCount}</b><i>连续答对 5 轮</i></div>
+          </div>
+        </section>
+
+        <section class="dash-card card">
           <div class="dash-card-head"><h2>最近错题</h2><a href="#/wrong">查看全部 →</a></div>
           ${recent.length ? `<div class="mini-wrong-list">${recent.map(w => {
             const ctx = findTaskContext(w.id);
             return ctx ? `<a class="mini-wrong-row" href="#/lesson/${ctx.chapter.id}?task=${w.id}"><span>${t(ctx.chapter.num)} · ${t(ctx.task.title)}</span><b>${w.count} 次</b></a>` : '';
           }).join('')}</div>` : '<p class="empty-line">还没有错题，继续保持。</p>'}
         </section>
+
+        ${renderReportSection()}
       </main>
     </div>`;
   bindCommonEvents();
+  afterRenderReport();
 }
 
 function renderWrongBook() {
@@ -2059,6 +2154,388 @@ function renderNotes() {
   bindCommonEvents();
 }
 
+/* ============================== 每日目标 / 学习热力图 ============================== */
+
+function goalProgress() {
+  const goal = prefsApi.goal();
+  const today = progress.todayStats();
+  const current = goal.type === 'minutes' ? today.minutes : today.passes;
+  const target = Math.max(1, Number(goal.value) || 1);
+  return {
+    type: goal.type,
+    current,
+    target,
+    pct: Math.min(100, Math.round((current / target) * 100)),
+    done: current >= target,
+    unit: goal.type === 'minutes' ? '分钟' : '题',
+    today
+  };
+}
+
+function renderGoalStrip() {
+  const g = goalProgress();
+  const st = progress.streak();
+  const badge = g.done
+    ? `<span class="goal-badge is-done">${t('✓ 今日目标达成')}</span>`
+    : (g.current === 0
+      ? `<span class="goal-badge is-idle">${t('今日还没开始')}</span>`
+      : `<span class="goal-badge">${tn('gapLeft', Math.max(0, g.target - g.current), t(g.unit))}</span>`);
+  return `
+    <section class="goal-strip card">
+      <div class="goal-main">
+        <div class="goal-title">
+          ${t('今日目标')} <b>${g.current} / ${g.target} ${t(g.unit)}</b>
+          ${st ? `<span class="streak-flame">${tn('streakLine', st)}</span>` : ''}
+        </div>
+        <div class="goal-track"><i style="width:${g.pct}%"></i></div>
+        <div class="goal-meta">目标可在「外观与阅读」面板里调整 · 通过一题算 1 题，或者按学习分钟算</div>
+      </div>
+      ${badge}
+      <a class="btn btn-sm" href="#/review">${tn('dueBadge', progress.dueCount())}</a>
+      <button class="btn btn-sm" data-act="open-prefs">调整目标</button>
+    </section>`;
+}
+
+function heatmapCells(days = 84) {
+  const today = new Date();
+  const dayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const cells = [];
+  const cols = Math.ceil(days / 7);
+  // 固定 cols*7 格，最后一列为本週：从本週周一往前推 (cols-1) 週
+  const offset = (dayStart.getDay() + 6) % 7;
+  const gridStart = new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate() - offset - (cols - 1) * 7);
+  const total = cols * 7;
+  let max = 1;
+  for (let i = 0; i < total; i++) {
+    const d = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
+    const key = progressKey(d);
+    const v = progress.activityDay(key);
+    const totalOps = v.passes + v.fails + v.runs;
+    if (totalOps > max) max = totalOps;
+    cells.push({ key, date: d, ops: totalOps, minutes: v.minutes, future: d > dayStart, isToday: +d === +dayStart });
+  }
+  const level = (n) => {
+    if (!n) return 0;
+    const r = n / max;
+    if (r >= 0.75) return 4;
+    if (r >= 0.45) return 3;
+    if (r >= 0.2) return 2;
+    return 1;
+  };
+  return cells.map(c => ({ ...c, lv: level(c.ops) }));
+}
+
+function renderHeatmap() {
+  const cells = heatmapCells(84);
+  const active = cells.filter(c => !c.future && c.ops > 0).length;
+  const totalOps = cells.reduce((n, c) => n + c.ops, 0);
+  return `
+    <div class="heatmap-wrap">
+      <div class="heatmap" role="img" aria-label="最近 12 周学习热力图">
+        ${cells.map(c => `<i class="lv-${c.lv}${c.isToday ? ' is-today' : ''}" data-heat="${c.key}"
+          title="${c.key}：${c.ops} 次操作 / ${c.minutes} 分钟${c.future ? '（未来）' : ''}"></i>`).join('')}
+      </div>
+    </div>
+    <div class="heatmap-foot">
+      <span>${tn('heatFoot', active, totalOps)}</span>
+      <span class="heatmap-legend">少<i class="lv-0"></i><i class="lv-1"></i><i class="lv-2"></i><i class="lv-3"></i><i class="lv-4"></i>多</span>
+    </div>`;
+}
+
+/* ============================== SRS 复习队列 ============================== */
+
+function srsDots(box) {
+  const b = Math.max(1, Math.min(5, Number(box) || 1));
+  return `<span class="srs-box" title="复习档位 ${b}/5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= b ? 'on' : ''}"></i>`).join('')}</span>`;
+}
+
+function dueLabel(due) {
+  const n = Number(due) || 0;
+  if (!n) return tn('dueSoon');
+  const diff = Date.now() - n;
+  const day = 24 * 60 * 60 * 1000;
+  if (diff >= 0) {
+    if (diff < 60 * 60 * 1000) return tn('dueNow');
+    if (diff < day) return tn('duePastHours', Math.round(diff / (60 * 60 * 1000)));
+    return tn('duePastDays', Math.round(diff / day));
+  }
+  const ahead = -diff;
+  if (ahead < day) return tn('dueInHours', Math.max(1, Math.round(ahead / (60 * 60 * 1000))));
+  return tn('dueInDays', Math.round(ahead / day));
+}
+
+function renderReview() {
+  setNavActive('review');
+  document.title = '复习队列 · 小白学 Python';
+  const due = progress.dueList();
+  const upcoming = progress.upcomingList().slice(0, 6);
+  const graduated = progress.graduatedList();
+  const boardFilter = reviewView.board;
+  const visible = due.filter(w => {
+    if (boardFilter === 'all') return true;
+    const ctx = findTaskContext(w.id);
+    return ctx && ctx.chapter.board === boardFilter;
+  });
+  const groups = new Map();
+  visible.forEach(w => {
+    const ctx = findTaskContext(w.id);
+    if (!ctx) return;
+    const key = ctx.chapter.board;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ ...w, ctx });
+  });
+
+  view.innerHTML = `
+    <div class="dash-shell">
+      <div class="lesson-toolbar">
+        <a class="lt-back" href="#/">← 课程目录</a>
+        <span class="lt-board">学习中心</span>
+        <span class="lt-pos">复习队列</span>
+      </div>
+      <main class="dash-main">
+        <div class="dash-head">
+          <div>
+            <div class="crumb">间隔重复</div>
+            <h1>复习队列</h1>
+            <p>答错的题会按 1 / 3 / 7 / 21 / 45 天的间隔回到这里；连续答对 5 轮后毕业，不再打扰你。只显示今天到期的题。</p>
+          </div>
+          <div class="dash-actions">
+            <a class="btn btn-sm" href="#/wrong">错题本</a>
+            <button class="btn btn-primary btn-sm" data-act="review-start" ${visible.length ? '' : 'disabled'}>开始复习这批 →</button>
+          </div>
+        </div>
+
+        <div class="review-intro-strip">
+          <div class="insight-card"><span>今日到期</span><b>${due.length}</b><i>按最久未复习排序</i></div>
+          <div class="insight-card"><span>已安排下次</span><b>${progress.upcomingList().length}</b><i>还没到期</i></div>
+          <div class="insight-card"><span>已毕业</span><b>${graduated.length}</b><i>连续答对 5 轮</i></div>
+        </div>
+
+        <div class="wrong-toolbar card">
+          <div class="wrong-toolbar-row">
+            <label>板块
+              <select data-review-board>
+                <option value="all" ${boardFilter === 'all' ? 'selected' : ''}>全部板块</option>
+                ${boards.map(b => `<option value="${b.id}" ${boardFilter === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}
+              </select>
+            </label>
+            <span class="wrong-toolbar-count">${tn('dueCount', visible.length)}</span>
+          </div>
+        </div>
+
+        ${groups.size ? [...groups.entries()].map(([bid, rows]) => {
+          const b = boardById(bid);
+          return `<section class="review-group">
+            <div class="review-group-head"><b>${esc(b ? b.name : bid)}</b><em>${tn('itemCount', rows.length)}</em></div>
+            ${rows.map(w => `
+              <div class="srs-row">
+                <div class="srs-main">
+                  <div class="srs-title">${t(w.ctx.chapter.num)} · ${t(w.ctx.task.title)}</div>
+                  <div class="srs-sub">${tn('wrongLine', w.count, dueLabel(w.due))}${w.resolved ? ' · ' + t('曾通过') : ''}</div>
+                </div>
+                ${srsDots(w.box)}
+                <div class="srs-actions">
+                  <a class="btn btn-primary btn-sm" href="#/lesson/${w.ctx.chapter.id}?task=${w.ctx.task.id}">去重做 →</a>
+                </div>
+              </div>`).join('')}
+          </section>`;
+        }).join('') : `<div class="empty-state card"><div>✓</div><h2>${due.length ? '这个板块今天没有到期题目' : '今天没有到期复习'}</h2><p>${due.length ? '换个板块看看，或者去做新练习。' : '做错的题会按间隔自动排回队列。也可以去练习中心手动抽题巩固。'}</p><a class="btn btn-primary" href="#/practice">去练习中心 →</a></div>`}
+
+        ${upcoming.length ? `<section class="dash-card card">
+          <div class="dash-card-head"><h2>接下来几天</h2><span>按到期时间排序</span></div>
+          <div class="mini-wrong-list">
+            ${upcoming.map(w => {
+              const ctx = findTaskContext(w.id);
+              if (!ctx) return '';
+              return `<div class="mini-wrong-row"><span>${t(ctx.chapter.num)} · ${t(ctx.task.title)}</span><b class="srs-due-time">${dueLabel(w.due)}</b></div>`;
+            }).join('')}
+          </div>
+        </section>` : ''}
+      </main>
+    </div>`;
+  bindCommonEvents();
+}
+
+function updateReviewBadge() {
+  const dot = document.getElementById('nav-review-dot');
+  if (!dot) return;
+  const n = progress.dueCount();
+  dot.hidden = n === 0;
+  dot.title = n ? `${n} 道题今天到期` : '';
+}
+
+/* ============================== 练习中心 ============================== */
+
+function practiceCurrent() {
+  return practiceState.picked[practiceState.index] || null;
+}
+
+function startPracticeRound() {
+  const round = buildRound({
+    board: practiceState.board,
+    level: practiceState.level,
+    size: practiceState.size,
+    filter: practiceState.filter
+  }, Date.now() % 2147483647);
+  practiceState.picked = round.picked;
+  practiceState.index = 0;
+  practiceState.done = 0;
+  practiceState.tried = 0;
+  practiceState.started = true;
+  return round;
+}
+
+function gotoPracticeTask() {
+  const ctx = practiceCurrent();
+  if (!ctx) { location.hash = '#/practice'; route(true); return; }
+  location.hash = `#/lesson/${ctx.chapter.id}?task=${ctx.task.id}`;
+  route(true);
+}
+
+function startReviewRound() {
+  const due = progress.dueList();
+  const picked = due.map(w => findTaskContext(w.id)).filter(Boolean);
+  practiceState.picked = picked;
+  practiceState.index = 0;
+  practiceState.done = 0;
+  practiceState.tried = 0;
+  practiceState.started = true;
+  practiceState.filter = 'wrong';
+  return picked.length;
+}
+
+function renderPractice() {
+  setNavActive('practice');
+  document.title = '练习中心 · 小白学 Python';
+  if (!practiceState.started) {
+    const poolSize = collectTasks({ board: practiceState.board, level: practiceState.level, filter: practiceState.filter }).length;
+    practiceState.poolHint = poolSize;
+  }
+  const ctx = practiceCurrent();
+  const total = practiceState.picked.length;
+  const acc = practiceState.tried ? Math.round((practiceState.done / practiceState.tried) * 100) : 0;
+  const finished = practiceState.started && total > 0 && practiceState.index >= total;
+  const filters = [
+    { id: 'all', label: '全部题' },
+    { id: 'wrong', label: '只练错题' },
+    { id: 'undone', label: '只练没做过的' }
+  ];
+  const sizes = [10, 20, 0];
+
+  view.innerHTML = `
+    <div class="dash-shell">
+      <div class="lesson-toolbar">
+        <a class="lt-back" href="#/">← 课程目录</a>
+        <span class="lt-board">学习中心</span>
+        <span class="lt-pos">练习中心</span>
+      </div>
+      <main class="dash-main">
+        <div class="dash-head">
+          <div>
+            <div class="crumb">专项练习</div>
+            <h1>练习中心</h1>
+            <p>按板块、难度、题量自己组一套题。答完一轮给正确率小结，随时可以再来一轮。</p>
+          </div>
+          <div class="dash-actions">
+            <a class="btn btn-sm" href="#/review">${t('复习队列')} <b>${progress.dueCount()}</b></a>
+            <a class="btn btn-sm" href="#/quiz">随机刷题</a>
+          </div>
+        </div>
+
+        <section class="practice-panel card">
+          <div class="practice-row">
+            <label>板块
+              <select data-practice-board>
+                <option value="all" ${practiceState.board === 'all' ? 'selected' : ''}>全部板块</option>
+                ${boards.map(b => `<option value="${b.id}" ${practiceState.board === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}
+              </select>
+            </label>
+            <label>难度
+              <select data-practice-level>
+                <option value="all" ${practiceState.level === 'all' ? 'selected' : ''}>全部难度</option>
+                <option value="easy" ${practiceState.level === 'easy' ? 'selected' : ''}>入门</option>
+                <option value="mid" ${practiceState.level === 'mid' ? 'selected' : ''}>进阶</option>
+                <option value="hard" ${practiceState.level === 'hard' ? 'selected' : ''}>挑战</option>
+              </select>
+            </label>
+            <span class="practice-summary">${tn('poolCount', collectTasks({ board: practiceState.board, level: practiceState.level, filter: practiceState.filter }).length)}</span>
+          </div>
+          <div class="practice-row">
+            <span>题量</span>
+            ${sizes.map(n => `<button class="quiz-chip ${practiceState.size === n ? 'active' : ''}" data-act="practice-size" data-size="${n}">${n ? n + ' 题' : '全部'}</button>`).join('')}
+            ${filters.map(f => `<button class="quiz-chip ${practiceState.filter === f.id ? 'active' : ''}" data-act="practice-filter" data-filter="${f.id}">${f.label}</button>`).join('')}
+            <button class="btn btn-primary btn-sm" data-act="practice-start">开始本轮 →</button>
+          </div>
+        </section>
+
+        ${finished ? `
+          <section class="card practice-panel">
+            <div class="dash-card-head"><h2>本轮小结</h2><span>${total} 题</span></div>
+            <div class="insight-strip">
+              <div class="insight-card"><span>${t('本轮通过')}</span><b>${practiceState.done}<small>/${total}</small></b><i>${t('提交判题通过')}</i></div>
+              <div class="insight-card"><span>${t('正确率')}</span><b>${acc}<small>%</small></b><i>${tn('submitCount', practiceState.tried)}</i></div>
+            </div>
+            <div class="practice-row">
+              <button class="btn btn-primary btn-sm" data-act="practice-start">再来一轮 ↻</button>
+              <a class="btn btn-sm" href="#/stats">看统计</a>
+              <button class="btn btn-sm" data-act="practice-reset">回到设置</button>
+            </div>
+          </section>` : (ctx ? `
+          <div class="practice-round">
+            <span>${tn('roundPos', practiceState.index + 1, total)}</span>
+            <span>${tn('roundPass', practiceState.done)}</span>
+            <span>${tn('accuracy', acc)}</span>
+            <span class="quiz-context-note">${esc(ctx.chapter.title)}</span>
+            <button class="btn btn-sm" data-act="practice-skip" style="margin-left:auto">跳过这题 →</button>
+          </div>
+          <div class="quiz-task">${renderTask(ctx.task, { index: practiceState.index + 1 })}</div>` : `
+          <div class="empty-state card"><div>◎</div><h2>${practiceState.started ? '这个条件下没有题了' : '选好条件后开始'}</h2>
+            <p>${practiceState.started ? '换个板块或难度，或者放宽筛选条件。' : '选板块、难度、题量和筛选条件，点「开始本轮」会抽题组成一套练习。'}</p>
+            <button class="btn btn-primary" data-act="practice-start">开始本轮 →</button></div>`)}
+      </main>
+    </div>`;
+  bindEditorEvents();
+  bindCommonEvents();
+}
+
+/* ============================== 学习报告 / 通关证书 ============================== */
+
+function renderReportSection() {
+  const st = certificateStatus();
+  return `
+    <section class="dash-card card">
+      <div class="dash-card-head"><h2>学习报告</h2><span>Markdown，可直接放进作业或笔记</span></div>
+      <div class="report-actions">
+        <button class="btn btn-sm btn-primary" data-act="export-report">导出学习报告（.md）</button>
+        <button class="btn btn-sm" data-act="print-report">打印 / 存为 PDF</button>
+      </div>
+      <p class="dash-footnote">报告内容：进度、板块完成度、错题与复习状态、考试记录、近 7 天活动。全部来自本机记录。</p>
+    </section>
+    <section class="cert-card card">
+      <div class="cert-head"><h2>通关证书</h2><span>${st.unlocked ? t('已解锁') : tn('certGap', Math.max(0, st.totalChapters - st.doneChapters), Math.max(0, 6 - st.passedExams))}</span></div>
+      ${st.unlocked
+        ? `<canvas id="cert-canvas" class="cert-preview" width="1000" height="640"></canvas>
+           <div class="cert-actions">
+             <button class="btn btn-primary btn-sm" data-act="download-cert">下载证书 PNG</button>
+             <button class="btn btn-sm" data-act="open-prefs">修改证书昵称</button>
+           </div>`
+        : `<div class="cert-locked">
+             <b>解锁条件</b>
+             <ul>
+               <li>${tn('certChapters', st.totalChapters, st.doneChapters)}</li>
+               <li>${tn('certExams', 6, st.passedExams, st.totalExams)}</li>
+             </ul>
+           </div>`}
+    </section>`;
+}
+
+function afterRenderReport() {
+  const canvas = view.querySelector('#cert-canvas');
+  if (canvas) {
+    try { renderCertificate(canvas); } catch (e) { console.warn('证书绘制失败', e); }
+  }
+}
+
 /* ============================== 考试中心 ============================== */
 
 let examSession = null;
@@ -2122,7 +2599,11 @@ function renderExamQuestion(obj, index, def) {
         <div class="task-prompt">${task.prompt}</div>
         <div class="editor">
           <div class="ed-bar"><span>python</span><span class="ed-pos"></span></div>
-          <textarea class="ed-area" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="考试代码编辑器">${esc(task.starter || '')}</textarea>
+          <div class="ed-body">
+            <div class="ed-gutter" aria-hidden="true"></div>
+            <textarea class="ed-area" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="考试代码编辑器">${esc(task.starter || '')}</textarea>
+          </div>
+          <p class="ed-tip">Tab 缩进 · Ctrl+/ 注释 · Ctrl+Enter 提交本题</p>
           <div class="ed-out" hidden></div>
         </div>
       </div>
@@ -2317,8 +2798,19 @@ function submitExam(auto = false) {
 function route(force) {
   const hash = location.hash || '#/';
   stopExamTimer();
+  closePrefs();
   updateHeaderProgress();
-  setNavActive(hash === '#/about' ? 'about' : (hash.startsWith('#/lesson') ? 'lesson' : (hash.startsWith('#/stats') ? 'stats' : (hash.startsWith('#/wrong') ? 'wrong' : (hash.startsWith('#/notes') ? 'notes' : (hash.startsWith('#/exam') ? 'exams' : (hash.startsWith('#/quiz') ? 'quiz' : 'home')))))));
+  const navName = hash === '#/about' ? 'about'
+    : hash.startsWith('#/lesson') ? 'lesson'
+    : hash.startsWith('#/stats') ? 'stats'
+    : hash.startsWith('#/wrong') ? 'wrong'
+    : hash.startsWith('#/notes') ? 'notes'
+    : hash.startsWith('#/review') ? 'review'
+    : hash.startsWith('#/practice') ? 'practice'
+    : hash.startsWith('#/exam') ? 'exams'
+    : hash.startsWith('#/quiz') ? 'quiz' : 'home';
+  setNavActive(navName);
+  updateReviewBadge();
   document.querySelectorAll('.site-nav a[data-nav="lesson"]').forEach(a => {
     a.href = '#/lesson/' + firstUnfinished().id;
   });
@@ -2370,6 +2862,8 @@ function route(force) {
   if (hash === '#/stats') { renderStats(); window.scrollTo({ top: 0 }); return; }
   if (hash === '#/wrong') { renderWrongBook(); window.scrollTo({ top: 0 }); return; }
   if (hash === '#/notes') { renderNotes(); window.scrollTo({ top: 0 }); return; }
+  if (hash === '#/review') { renderReview(); window.scrollTo({ top: 0 }); return; }
+  if (hash === '#/practice') { renderPractice(); window.scrollTo({ top: 0 }); return; }
   if (hash === '#/exams') { renderExams(); window.scrollTo({ top: 0 }); return; }
   if (hash.startsWith('#/exam/')) {
     const def = examById(safeDecode(hash.replace('#/exam/', '').split('?')[0]));
@@ -2404,6 +2898,34 @@ function route(force) {
 
 window.addEventListener('hashchange', () => route());
 
+/* ============================== 学习时长心跳 ============================== */
+
+let lastInteractionAt = Date.now();
+['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(evt => {
+  window.addEventListener(evt, () => { lastInteractionAt = Date.now(); }, { passive: true });
+});
+
+function refreshGoalUI() {
+  const host = view.querySelector('.goal-strip');
+  if (!host) return;
+  const holder = document.createElement('div');
+  holder.innerHTML = renderGoalStrip();
+  host.replaceWith(holder.firstElementChild);
+  bindCommonEvents();
+}
+
+// 每整分钟检查一次：页面在前台、且最近 5 分钟有操作，才计入学习时长，
+// 避免开着页面挂一晚上把「今日目标」刷满。
+function startStudyClock() {
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    if (Date.now() - lastInteractionAt > 5 * 60 * 1000) return;
+    progress.addStudyMinutes(1);
+    refreshGoalUI();
+    updateReviewBadge();
+  }, 60 * 1000);
+}
+
 /* ============================== 启动 ============================== */
 
 setStatusHandler((s, pkg) => {
@@ -2417,7 +2939,9 @@ setStatusHandler((s, pkg) => {
 
 await initI18n();
 setupLocalizer();
+initPrefs();
 initSearch();
 route();
+startStudyClock();
 // 稳定版默认启用离线 PWA；Python 运行时仍严格按需加载，只有点击「运行 / 提交判题」才启动 Worker
 initPWA();
