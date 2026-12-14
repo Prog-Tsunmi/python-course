@@ -1,5 +1,8 @@
 name: CI
 
+# 说明：浏览器端 E2E（tools/check-blocks.py、*-test.py）依赖真实 Chromium 与 Pyodide CDN，
+# 在托管 runner 上不稳定，因此不放进合并门禁，发布前在本地跑（见 README 第 6 节）。
+
 on:
   pull_request:
     branches: [main]
@@ -69,57 +72,3 @@ jobs:
 
       - name: 五语言键集合一致性
         run: node tools/check-i18n.mjs
-
-  examples:
-    name: 示例代码可运行性
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-
-      - name: Set up Node
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 22
-
-      - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: '3.12'
-
-      - name: Install Playwright
-        run: |
-          python3 -m pip install --upgrade pip
-          python3 -m pip install playwright
-          python3 -m playwright install --with-deps chromium
-
-      - name: 生成示例清单
-        run: node tools/dump-blocks.mjs
-
-      - name: 在浏览器中执行 150 段示例并比对输出
-        run: |
-          set -uo pipefail
-          LOG=/tmp/blocks.log
-          python3 -m http.server 8123 --bind 127.0.0.1 > /tmp/http.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
-          for i in $(seq 1 30); do
-            curl -sf -o /dev/null http://127.0.0.1:8123/ && break
-            sleep 1
-          done
-          python3 tools/check-blocks.py 2>&1 | tee "$LOG"
-          rc=${PIPESTATUS[0]}
-          if [ "$rc" -ne 0 ]; then
-            {
-              echo '### 示例校验失败，最后 40 行'
-              echo '```'
-              tail -40 "$LOG"
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
-          exit $rc
