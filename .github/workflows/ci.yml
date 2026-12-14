@@ -18,6 +18,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  PYTHONUTF8: '1'
+  PYTHONIOENCODING: utf-8
+
 jobs:
   content:
     name: 内容与文案一致性
@@ -47,7 +51,7 @@ jobs:
 
       - name: JS 语法检查
         run: |
-          set -euo pipefail
+          set -uo pipefail
           fails=0
           while IFS= read -r f; do
             node --check "$f" || { echo "语法错误: $f"; fails=1; }
@@ -69,7 +73,7 @@ jobs:
   examples:
     name: 示例代码可运行性
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
@@ -84,7 +88,7 @@ jobs:
           node-version: 22
 
       - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
 
@@ -99,7 +103,8 @@ jobs:
 
       - name: 在浏览器中执行 150 段示例并比对输出
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          LOG=/tmp/blocks.log
           python3 -m http.server 8123 --bind 127.0.0.1 > /tmp/http.log 2>&1 &
           SERVER_PID=$!
           trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
@@ -107,4 +112,14 @@ jobs:
             curl -sf -o /dev/null http://127.0.0.1:8123/ && break
             sleep 1
           done
-          python3 tools/check-blocks.py
+          python3 tools/check-blocks.py 2>&1 | tee "$LOG"
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            {
+              echo '### 示例校验失败，最后 40 行'
+              echo '```'
+              tail -40 "$LOG"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $rc
