@@ -22,6 +22,12 @@ if (!manifest.includes('android:windowSoftInputMode')) {
     /android:name="\.MainActivity"/,
     'android:name=".MainActivity"\n            android:windowSoftInputMode="adjustResize"'
   );
-  await writeFile(manifestPath, manifest);
 }
-console.log(`android project patched: version ${version} (${versionCode}) / adjustResize`);
+// 学习进度与笔记属个人数据，不参与系统备份 / adb backup
+if (/android:allowBackup="true"/.test(manifest)) {
+  manifest = manifest.replace('android:allowBackup="true"', 'android:allowBackup="false"');
+} else if (!manifest.includes('android:allowBackup')) {
+  manifest = manifest.replace('<application', '<application\n        android:allowBackup="false"');
+}
+await writeFile(manifestPath, manifest);
+console.log(`android project patched: version ${version} (${versionCode}) / adjustResize / allowBackup=false`);

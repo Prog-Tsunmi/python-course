@@ -18,7 +18,7 @@ const codeStore = new Map();
 
 /* ============================== 站点版本 ============================== */
 // 与 package.json / sw.js 的缓存版本保持一致；版本号变化时同步更新这三处。
-const SITE_VERSION = '1.9.0';
+const SITE_VERSION = '1.9.1';
 // 1.4.0 起取消 Beta 频道：原先的 Beta 功能全部转为稳定版默认能力。
 document.documentElement.dataset.channel = 'stable';
 
@@ -623,6 +623,15 @@ function renderAbout() {
           <li><strong>不支持 input()</strong>：浏览器里没有标准输入，练习都不需要你输入。</li>
           <li><strong>真实网络请求、线程/进程、matplotlib 绘图</strong>：这些示例标了「需本地运行」，请在本地 Python 里跑；判题本身仍然可以在浏览器完成。</li>
           <li><strong>不同步</strong>：没有账号、没有云端备份、没有排行榜。</li>
+        </ul>
+
+        <h2>安全与隐私</h2>
+        <ul>
+          <li>所有学习数据（完成状态、草稿、笔记、错题、每日目标、考试记录）都保存在本机浏览器里，没有账号，也不会上传到任何服务器。</li>
+          <li>Python 运行时从 jsDelivr 的 Pyodide 官方 CDN 按固定版本加载；页面用 Content-Security-Policy 限定可加载的来源，禁止外部脚本与内联事件。</li>
+          <li>判题在浏览器内的 WebAssembly 环境里执行，但它不是安全隔离环境，请不要在里面运行来路不明的代码。</li>
+          <li>Android 安装包是 debug 签名版本，适合个人安装与内部测试，不建议对外分发或用于处理敏感内容。</li>
+          <li>发现安全问题请通过 GitHub 的私密漏洞上报提交，不要开公开 Issue；细节见仓库根目录 SECURITY.md。</li>
         </ul>
 
         <h2>版权与用途</h2>

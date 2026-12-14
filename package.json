@@ -18,12 +18,15 @@
     "android:apk": "npm run android:sync && npm run android:patch && cd android && ./gradlew assembleDebug",
     "android:patch": "node tools/patch-android.mjs"
   },
+  "overrides": {
+    "tar": "^8.1.8"
+  },
   "engines": {
     "node": ">=22"
   },
-  "version": "1.9.0",
+  "version": "1.9.1",
   "license": "SEE LICENSE IN LICENSE",
-  "androidVersionCode": 13,
+  "androidVersionCode": 14,
   "homepage": "https://prog-tsunmi.github.io/python-course/",
   "repository": {
     "type": "git",

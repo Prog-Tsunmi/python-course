@@ -18,6 +18,8 @@
 - **1.9.0 新增六项**：浅色主题与阅读设置（字号 15/16/18、行高三档，偏好独立存 `pycourse.prefs`，与学习进度分离）；错题间隔重复队列（1/3/7/21/45 天五档，连续答对 5 轮毕业，复习页 `#/review`）；每日目标与连续学习（目标条、🔥 连续天数、12 周 84 格热力图）；练习中心（`#/practice`，按板块/难度/题量/筛选组卷，一轮一结）；编辑器增强（行号、Tab/Shift+Tab 缩进、`Ctrl+/` 注释、括号引号配对、耗时显示）；学习报告导出（`.md`）与通关证书（Canvas 生成 PNG，需 78 节全通过 + ≥6 套试卷通过）。
 
 
+- **1.9.1 加固**：依赖漏洞清零（`tar` 覆盖到 8.1.8）、新增 Dependabot 与 `SECURITY.md`、CI 质量门禁（内容/文案/语法/示例可运行性）、CodeQL 改用 `security-extended`、工作流最小权限 + action 固定 SHA、Android 关闭系统备份。站点功能与课程内容不变。
+
 站点在 1.4.0 起只保留一个稳定版，不再提供 Beta 频道切换，原 Beta 功能全部转为默认能力：
 
 - 完整离线 PWA：缓存站点外壳、Pyodide 核心与课程依赖，断网也能打开课程并运行 Python。
@@ -284,7 +286,14 @@ python3 tools/check-blocks.py
 
 # 7) 考试卷结构与引用匹配
 node tools/check-exams.mjs
+
+# 8) 五语言键集合一致性（与 CI 同一脚本，缺译即退出码 1）
+node tools/check-i18n.mjs
 ```
+
+**提交前必过（与 `.github/workflows/ci.yml` 一致）**：搜索索引无漂移（`npm run build:index` 后 `git diff --exit-code -- assets/search-index.json`）、全量 JS 语法 `node --check`、`validate.py`、`check-exams.mjs`、`check-i18n.mjs`，以及 `dump-blocks.mjs` + `check-blocks.py`（150/150）。
+
+安全策略与漏洞上报见 [`SECURITY.md`](./SECURITY.md)；1.9.1 的核查结论与残留风险见 [`docs/SECURITY-REVIEW-1.9.1.md`](./docs/SECURITY-REVIEW-1.9.1.md)。
 
 本次交付前的实测结果：
 
