@@ -291,7 +291,9 @@ node tools/check-exams.mjs
 node tools/check-i18n.mjs
 ```
 
-**提交前必过（与 `.github/workflows/ci.yml` 一致）**：搜索索引无漂移（`npm run build:index` 后 `git diff --exit-code -- assets/search-index.json`）、全量 JS 语法 `node --check`、`validate.py`、`check-exams.mjs`、`check-i18n.mjs`，以及 `dump-blocks.mjs` + `check-blocks.py`（150/150）。
+**提交前必过（与 `.github/workflows/ci.yml` 一致）**：搜索索引无漂移（`npm run build:index` 后 `git diff --exit-code -- assets/search-index.json`）、全量 JS 语法 `node --check`、`validate.py`、`check-exams.mjs`、`check-i18n.mjs`。这几项在 CI 上自动跑。
+
+**发布前本地必跑**（浏览器端 E2E，需要真实 Chromium 与 Pyodide CDN，不进 CI）：`dump-blocks.mjs` + `check-blocks.py`（150/150）、`stable-test.py`、`feature-test.py`、`search-test.py`、`theme-test.py`、`srs-test.py`、`goal-test.py`、`practice-test.py`、`editor-test.py`、`report-test.py`。
 
 安全策略与漏洞上报见 [`SECURITY.md`](./SECURITY.md)；1.9.1 的核查结论与残留风险见 [`docs/SECURITY-REVIEW-1.9.1.md`](./docs/SECURITY-REVIEW-1.9.1.md)。
 
