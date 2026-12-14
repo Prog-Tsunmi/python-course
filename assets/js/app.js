@@ -4,6 +4,7 @@ import { highlightPython } from './highlight.js';
 import { progress } from './progress.js';
 import { execute, setStatusHandler } from './pyRunner.js';
 import { initI18n, setupLocalizer, t, LANGS, getLang } from './i18n.js';
+import { initSearch } from './search.js';
 
 const view = document.getElementById('view');
 const toastEl = document.getElementById('toast');
@@ -13,7 +14,7 @@ const codeStore = new Map();
 
 /* ============================== 站点版本 ============================== */
 // 与 package.json / sw.js 的缓存版本保持一致；版本号变化时同步更新这三处。
-const SITE_VERSION = '1.7.1';
+const SITE_VERSION = '1.8.0';
 // 1.4.0 起取消 Beta 频道：原先的 Beta 功能全部转为稳定版默认能力。
 document.documentElement.dataset.channel = 'stable';
 
@@ -2335,11 +2336,22 @@ function route(force) {
     }
     renderLesson(ch);
     const focusTask = new URLSearchParams(query || '').get('task');
+    const focusSec = new URLSearchParams(query || '').get('sec');
     const focusNotes = new URLSearchParams(query || '').get('focus') === 'notes';
     if (focusNotes) {
       setTimeout(() => {
         const el = view.querySelector('#notes');
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 80);
+    } else if (focusSec) {
+      // 搜索面板跳到某个小节：小节标题的锚点是 sec-<sid>
+      setTimeout(() => {
+        const el = document.getElementById('sec-' + focusSec);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          el.classList.add('is-focus');
+          setTimeout(() => el.classList.remove('is-focus'), 1600);
+        }
       }, 80);
     } else if (focusTask) {
       setTimeout(() => {
@@ -2405,6 +2417,7 @@ setStatusHandler((s, pkg) => {
 
 await initI18n();
 setupLocalizer();
+initSearch();
 route();
 // 稳定版默认启用离线 PWA；Python 运行时仍严格按需加载，只有点击「运行 / 提交判题」才启动 Worker
 initPWA();

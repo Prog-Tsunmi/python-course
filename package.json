@@ -12,7 +12,8 @@
     "@capacitor/share": "^7.0.4"
   },
   "scripts": {
-    "build:mobile": "node tools/build-mobile.mjs",
+    "build:index": "node tools/build-search-index.mjs",
+    "build:mobile": "npm run build:index && node tools/build-mobile.mjs",
     "android:sync": "npm run build:mobile && npx cap sync android",
     "android:apk": "npm run android:sync && npm run android:patch && cd android && ./gradlew assembleDebug",
     "android:patch": "node tools/patch-android.mjs"
@@ -20,9 +21,9 @@
   "engines": {
     "node": ">=22"
   },
-  "version": "1.7.1",
+  "version": "1.8.0",
   "license": "SEE LICENSE IN LICENSE",
-  "androidVersionCode": 11,
+  "androidVersionCode": 12,
   "homepage": "https://prog-tsunmi.github.io/python-course/",
   "repository": {
     "type": "git",
