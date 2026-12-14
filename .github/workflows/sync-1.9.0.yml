@@ -1,0 +1,49 @@
+name: Sync 1.9.0 source
+
+# 一次性工作流：把 1.9.0 的源码 bundle 推回 main（不含 .github/workflows 改动）
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sync-1.9.0.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Download bundle
+        run: |
+          curl -L --fail -o /tmp/src.bundle "https://aka.doubaocdn.com/s/rrlz4pVteo"
+          ls -l /tmp/src.bundle
+          git bundle verify /tmp/src.bundle
+
+      - name: Build commit without workflow changes
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch /tmp/src.bundle main:refs/remotes/release/main
+          git checkout -B publish refs/remotes/release/main
+          # 工作流文件一律以远端最新为准，避免 GITHUB_TOKEN 无 workflows 权限导致整条推送被拒
+          git checkout origin/main -- .github/workflows
+          rm -f .github/workflows/sync-1.9.0.yml
+          git add -A
+          tree=$(git write-tree)
+          new_commit=$(git commit-tree "$tree" -p origin/main -m "Release 1.9.0: light theme & reading prefs, SRS review queue, daily goal & streak, practice center, editor upgrades, report & certificate")
+          echo "NEW_COMMIT=$new_commit" >> "$GITHUB_ENV"
+          git log --oneline -1 "$new_commit"
+
+      - name: Push to main
+        run: |
+          set -euo pipefail
+          git push origin "$NEW_COMMIT:refs/heads/main"
