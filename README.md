@@ -1,5 +1,7 @@
 # 小白学 Python · 浏览器里就能跑
 
+**语言 / Language：** [English](./README.en.md) · [Français](./README.fr.md) · [Español](./README.es.md) · [粵語](./README.yue.md) · [中文](./README.md)
+
 > Copyright (c) 2026 tsunmi. Licensed under the [Tsunmi Source Available License v3.5](https://github.com/Prog-Tsunmi/About-Me/blob/main/LICENSE). This license is applicable for this project.
 
 一个**纯静态、无后端**的闯关式 Python 教程站：78 节课、165 道可自动判分的练习，覆盖 Python 基础 / 进阶 / 工程化与发布 / 爬虫 / 数据分析 / Pygame 游戏开发 / API 接入实战七个板块。所有代码都在浏览器里用 [Pyodide](https://pyodide.org/) 本地运行，学习进度存在 `localStorage`，不需要注册、不需要服务器、不需要数据库。
