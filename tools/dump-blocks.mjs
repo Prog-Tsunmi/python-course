@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { chapters } from '../content/curriculum.js';
 
 // 导出所有「可以在浏览器里运行」的示例代码块，供 tools/run-blocks.py 批量执行
@@ -18,5 +18,6 @@ for (const ch of chapters) {
     }
   }
 }
-writeFileSync('/tmp/blocks.json', JSON.stringify(blocks, null, 2));
+mkdirSync('.tmp', { recursive: true });
+writeFileSync('.tmp/blocks.json', JSON.stringify(blocks, null, 2));
 console.log('blocks:', blocks.length);

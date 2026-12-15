@@ -1,9 +1,20 @@
 /* 小白学 Python · 离线 Service Worker
    缓存站点外壳，并按需缓存 Pyodide 核心运行时与课程依赖。
    稳定版默认注册本文件，提供完整的离线课程与 Python 运行环境。 */
-const CACHE = 'pycourse-v1.9.1';
+const CACHE = 'pycourse-v1.9.2';
 const PY_VERSION = 'v0.26.4';
 const PY_BASE = `https://gcore.jsdelivr.net/pyodide/${PY_VERSION}/full/`;
+// Pyodide 只可能来自这三个 CDN 主机；用精确主机名比对，不用字符串包含判断，
+// 否则 `evil-jsdelivr.net` 这类域名也会被当成运行时资源。
+const PY_HOSTS = new Set(['gcore.jsdelivr.net', 'testingcf.jsdelivr.net', 'cdn.jsdelivr.net']);
+function isPyodideUrl(value) {
+  try {
+    const u = new URL(value, self.location.href);
+    return PY_HOSTS.has(u.hostname) && u.pathname.startsWith('/pyodide/');
+  } catch (e) {
+    return false;
+  }
+}
 const SHELL = [
   './',
   './index.html',
@@ -69,7 +80,7 @@ async function cacheOne(cache, url) {
 async function cacheStats() {
   const cache = await caches.open(CACHE);
   const keys = await cache.keys();
-  const runtimeCount = keys.filter(key => key.url.includes('jsdelivr.net') && key.url.includes('/pyodide/')).length;
+  const runtimeCount = keys.filter(key => isPyodideUrl(key.url)).length;
   return { count: keys.length, runtimeCount };
 }
 
@@ -154,6 +165,8 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('message', event => {
+  // 只接受同源页面（本站窗口）发来的消息；跨源 iframe 的 postMessage 一律忽略
+  if (event.origin && event.origin !== self.location.origin) return;
   const msg = event.data || {};
   if (msg.type === 'CACHE_STATUS') {
     event.waitUntil((async () => {
@@ -219,7 +232,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  if (url.hostname.endsWith('jsdelivr.net') && url.pathname.includes('/pyodide/')) {
+  if (isPyodideUrl(url.href)) {
     event.respondWith((async () => {
       const cached = await caches.match(request);
       if (cached) return cached;

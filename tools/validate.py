@@ -1,7 +1,7 @@
 import json, io, os, sys, contextlib, ast, asyncio, inspect
 os.environ.setdefault('PYGAME_HIDE_SUPPORT_PROMPT', '1')
 
-tasks = json.load(open('/tmp/tasks.json', encoding='utf-8'))
+tasks = json.load(open('.tmp/tasks.json', encoding='utf-8'))
 
 def norm(s):
     lines = [l.rstrip() for l in str(s).replace('\r','').split('\n')]

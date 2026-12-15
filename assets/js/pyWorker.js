@@ -12,9 +12,25 @@ let chain = Promise.resolve();
 function post(msg) { self.postMessage(msg); }
 function status(s, pkg) { post({ type: 'status', s, pkg }); }
 
+// 主线程传进来的 CDN 基址必须先过白名单，避免消息被篡改后 importScripts 拉到任意脚本。
+const PY_HOSTS = new Set(['gcore.jsdelivr.net', 'testingcf.jsdelivr.net', 'cdn.jsdelivr.net']);
+function safeBase(value) {
+  try {
+    const u = new URL(String(value), self.location.href);
+    if (u.protocol !== 'https:') return null;
+    if (!PY_HOSTS.has(u.hostname)) return null;
+    if (!u.pathname.startsWith('/pyodide/')) return null;
+    return u.href.endsWith('/') ? u.href : u.href + '/';
+  } catch (e) {
+    return null;
+  }
+}
+
 function loadRuntime() {
   let lastErr = null;
-  for (const base of bases) {
+  for (const raw of bases) {
+    const base = safeBase(raw);
+    if (!base) continue;
     try {
       importScripts(base + 'pyodide.js');
       indexURL = base;
@@ -143,10 +159,14 @@ async function handlePackages(msg) {
 }
 
 self.onmessage = (e) => {
-  const msg = e.data || {};
+  // 专用 Worker 只应被自己的创建者（同源页面）投递消息；
+  // 除结构校验外再挡住来源不是本 Worker 容器的消息，避免被第三方脚本注入执行请求。
+  if (e.source && e.source !== self) return;
+  const msg = e.data;
+  if (!msg || typeof msg !== 'object') return;
   if (msg.type === 'init') {
-    HARNESS = msg.harness || '';
-    bases = msg.bases || [];
+    HARNESS = typeof msg.harness === 'string' ? msg.harness : '';
+    bases = Array.isArray(msg.bases) ? msg.bases.filter(b => typeof b === 'string') : [];
     ensurePy().catch((err) => {
       post({ type: 'error', message: 'Python 运行环境加载失败：' + (err && err.message ? err.message : err) });
     });

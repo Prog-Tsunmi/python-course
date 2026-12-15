@@ -18,6 +18,7 @@
 - **1.9.0 新增六项**：浅色主题与阅读设置（字号 15/16/18、行高三档，偏好独立存 `pycourse.prefs`，与学习进度分离）；错题间隔重复队列（1/3/7/21/45 天五档，连续答对 5 轮毕业，复习页 `#/review`）；每日目标与连续学习（目标条、🔥 连续天数、12 周 84 格热力图）；练习中心（`#/practice`，按板块/难度/题量/筛选组卷，一轮一结）；编辑器增强（行号、Tab/Shift+Tab 缩进、`Ctrl+/` 注释、括号引号配对、耗时显示）；学习报告导出（`.md`）与通关证书（Canvas 生成 PNG，需 78 节全通过 + ≥6 套试卷通过）。
 
 
+- **1.9.2 安全整改**：逐条处理 Code scanning 的 15 条告警——Pyodide CDN 主机白名单（`sw.js` / `pyWorker.js`）、Service Worker 消息校验同源、复习卡文案改为稳定剥离标签、报错示例正则补锚点、i18n 日志改参数化输出、搜索索引单趟解实体、工具脚本中间产物改到 `.tmp/`；另开启 Dependabot malware alerts。功能与课程内容不变。详见 [`docs/SECURITY-REVIEW-1.9.2.md`](./docs/SECURITY-REVIEW-1.9.2.md)。
 - **1.9.1 加固**：依赖漏洞清零（`tar` 覆盖到 8.1.8）、新增 Dependabot 与 `SECURITY.md`、CI 质量门禁（内容/文案/语法/示例可运行性）、CodeQL 改用 `security-extended`、工作流最小权限 + action 固定 SHA、Android 关闭系统备份。站点功能与课程内容不变。
 
 站点在 1.4.0 起只保留一个稳定版，不再提供 Beta 频道切换，原 Beta 功能全部转为默认能力：
@@ -62,13 +63,13 @@ python-course/
 │   ├── data.js                 # Python 数据分析（10 节）
 │   └── pygame.js               # Pygame 游戏开发（12 节）
 ├── tools/                      # 仅开发自测用，部署时可以整目录删掉
-│   ├── dump-tasks.mjs          # 把全部题目导出成 /tmp/tasks.json
+│   ├── dump-tasks.mjs          # 把全部题目导出成 .tmp/tasks.json
 │   ├── validate.py             # 用本机 Python 跑「参考答案 + 判题脚本」，确认每题必过
 │   ├── browser-test.py         # Playwright 端到端测试（首页/判题/解锁/刷新/草稿）
 │   ├── check-exams.mjs         # 代码匹配测试：考试题引用、板块归属、结业覆盖
 │   ├── feature-test.py         # 新功能端到端测试（模式/笔记/错题/统计/复习卡/考试/导入导出）
 │   ├── stable-test.py          # 稳定版 PWA、CSP、离线包、断网 Python、刷题与日历测试
-│   ├── dump-blocks.mjs         # 把可运行的示例代码块导出成 /tmp/blocks.json
+│   ├── dump-blocks.mjs         # 把可运行的示例代码块导出成 .tmp/blocks.json
 │   ├── run-blocks.py           # 批量执行全部示例代码块
 │   ├── check-blocks.py         # 在浏览器里逐块比对实际输出与静态参考输出
 │   └── build-mobile.mjs        # 把站点复制到 www/，供 Capacitor 打包
@@ -295,7 +296,7 @@ node tools/check-i18n.mjs
 
 **发布前本地必跑**（浏览器端 E2E，需要真实 Chromium 与 Pyodide CDN，不进 CI）：`dump-blocks.mjs` + `check-blocks.py`（150/150）、`stable-test.py`、`feature-test.py`、`search-test.py`、`theme-test.py`、`srs-test.py`、`goal-test.py`、`practice-test.py`、`editor-test.py`、`report-test.py`。
 
-安全策略与漏洞上报见 [`SECURITY.md`](./SECURITY.md)；1.9.1 的核查结论与残留风险见 [`docs/SECURITY-REVIEW-1.9.1.md`](./docs/SECURITY-REVIEW-1.9.1.md)。
+安全策略与漏洞上报见 [`SECURITY.md`](./SECURITY.md)；1.9.1 的核查结论见 [`docs/SECURITY-REVIEW-1.9.1.md`](./docs/SECURITY-REVIEW-1.9.1.md)，1.9.2 的告警分级与整改见 [`docs/SECURITY-REVIEW-1.9.2.md`](./docs/SECURITY-REVIEW-1.9.2.md)。
 
 本次交付前的实测结果：
 

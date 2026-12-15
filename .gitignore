@@ -22,3 +22,6 @@ android/local.properties
 
 # 本地 Capacitor 生成工程（CI 构建时自动生成）
 android/
+
+# 工具脚本的中间产物（dump-tasks / dump-blocks）
+.tmp/

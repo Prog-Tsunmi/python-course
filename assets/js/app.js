@@ -18,7 +18,7 @@ const codeStore = new Map();
 
 /* ============================== 站点版本 ============================== */
 // 与 package.json / sw.js 的缓存版本保持一致；版本号变化时同步更新这三处。
-const SITE_VERSION = '1.9.1';
+const SITE_VERSION = '1.9.2';
 // 1.4.0 起取消 Beta 频道：原先的 Beta 功能全部转为稳定版默认能力。
 document.documentElement.dataset.channel = 'stable';
 
@@ -66,6 +66,16 @@ function toast(msg, kind = '') {
 
 function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// 把带标签的文案转成纯文本：反复剥标签直到稳定，再删掉残留尖括号，
+// 避免只跑一次正则时 `<<b>b>` 这类嵌套写法漏网。渲染时另外还会走 esc()。
+function plainText(value) {
+  let out = String(value == null ? '' : value);
+  for (let i = 0; i < 3 && /<[^>]*>/.test(out); i += 1) {
+    out = out.replace(/<[^>]*>/g, '');
+  }
+  return out.replace(/[<>]/g, '');
 }
 
 function chapterTasks(ch) { return ch.tasks || []; }
@@ -118,7 +128,7 @@ function reviewCardsOf(ch) {
     if (sec.tip) points.push(String(sec.tip));
     if (sec.warn) points.push(String(sec.warn));
     if (!points.length && sec.p && sec.p[0]) {
-      points.push(String(sec.p[0]).replace(/<[^>]+>/g, '').slice(0, 110));
+      points.push(plainText(sec.p[0]).slice(0, 110));
     }
     return { title: sec.h, points: points.slice(0, 4) };
   });
@@ -1018,7 +1028,8 @@ function renderCodeBlock(item, ch) {
   const runBtn = item.run === false
     ? `<span class="pill" style="font-size:10.5px" title="这段代码依赖本地环境（如文件、sqlite），浏览器里不能直接跑">需本地运行</span>`
     : `<button class="cb-btn run" data-run="${key}">▶ 运行</button>`;
-  const isErrOut = item.out && /^Traceback|Error:/m.test(item.out);
+  // 只有以 Traceback / Error: 开头的行才算「报错示例」，否则正文里出现 Error: 也会被误标红
+  const isErrOut = !!item.out && /^(?:Traceback|Error:)/m.test(item.out);
   const outHtml = item.out
     ? `<div class="cb-out ${isErrOut ? 'err' : 'ok'}"><span class="o-label">${t(isErrOut ? '报错示例' : '输出')}</span>${esc(item.out)}</div>`
     : '';

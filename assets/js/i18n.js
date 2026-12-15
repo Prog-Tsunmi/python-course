@@ -1005,7 +1005,8 @@ export async function initI18n() {
       dict = mod.default || mod;
     } catch (e) {
       // 语言包缺失或被网络拦截时不能让整站白屏：回退中文，至少保证课程可继续使用
-      console.warn(`语言包 ${wanted} 加载失败，已回退中文：`, e);
+      // 语言代码来自 URL/本地存储，用参数化输出而不是拼进格式串
+      console.warn('语言包加载失败，已回退中文：%s', wanted, e);
       current = 'zh';
       dict = null;
     }

@@ -1,6 +1,6 @@
 import json, time
 from playwright.sync_api import sync_playwright
-blocks = json.load(open('/tmp/blocks.json', encoding='utf-8'))
+blocks = json.load(open('.tmp/blocks.json', encoding='utf-8'))
 with sync_playwright() as p:
     ctx = p.chromium.launch_persistent_context('/tmp/pwprofile', executable_path='/usr/local/bin/chromium', args=['--no-sandbox'])
     pg = ctx.pages[0]

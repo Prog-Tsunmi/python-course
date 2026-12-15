@@ -14,7 +14,7 @@ import json, os, re, sys
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get('BASE', 'http://127.0.0.1:8123')
-BLOCKS = '/tmp/blocks.json'
+BLOCKS = '.tmp/blocks.json'
 
 def canon(s):
     s = (s or '').replace('\r', '')
@@ -36,7 +36,7 @@ def canon(s):
 
 def main():
     if not os.path.exists(BLOCKS):
-        sys.exit('缺少 /tmp/blocks.json，请先运行 node tools/dump-blocks.mjs')
+        sys.exit('缺少 .tmp/blocks.json，请先运行 node tools/dump-blocks.mjs')
     blocks = json.load(open(BLOCKS, encoding='utf-8'))
     with sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(

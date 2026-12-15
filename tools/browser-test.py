@@ -1,7 +1,7 @@
 import json, time, sys
 from playwright.sync_api import sync_playwright
 
-TASKS = {t['id']: t for t in json.load(open('/tmp/tasks.json', encoding='utf-8'))}
+TASKS = {t['id']: t for t in json.load(open('.tmp/tasks.json', encoding='utf-8'))}
 
 def fill_and_judge(page, task_id, code, timeout=120):
     wrap = page.locator(f'.task[data-task="{task_id}"]')

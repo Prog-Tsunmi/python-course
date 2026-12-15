@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { chapters } from '../content/curriculum.js';
 
 const tasks = [];
@@ -16,7 +16,9 @@ for (const ch of chapters) {
     });
   }
 }
-writeFileSync('/tmp/tasks.json', JSON.stringify(tasks, null, 2));
+// 落在仓库内的 .tmp/ 而不是权限宽松的 /tmp，避免固定路径被他人预先放符号链接覆盖文件
+mkdirSync('.tmp', { recursive: true });
+writeFileSync('.tmp/tasks.json', JSON.stringify(tasks, null, 2));
 console.log('chapters:', chapters.length, 'tasks:', tasks.length);
 const modes = {};
 for (const t of tasks) modes[t.mode] = (modes[t.mode] || 0) + 1;

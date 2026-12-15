@@ -7,16 +7,19 @@ const MAX_TEXT = 120;
 const boardName = new Map(boards.map(b => [b.id, b.name]));
 
 // prompt 里可能混着 <code>、<ul> 等标签；去掉标签并压缩空白，避免索引里塞 HTML
+const ENTITIES = new Map([
+  ['nbsp', ' '], ['lt', '<'], ['gt', '>'], ['amp', '&'], ['quot', '"'], ['#39', "'"], ['#x27', "'"],
+]);
+// 单趟解码实体：先剥标签，再用一次 replace 处理所有实体。
+// 逐条链式 replace 会把 `&amp;lt;` 解成 `<`（双重反转义），这里只解一层。
 function plain(html) {
   if (!html) return '';
   return String(html)
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&(#?x?[0-9a-z]+);/gi, (whole, name) => {
+      const hit = ENTITIES.get(String(name).toLowerCase());
+      return hit === undefined ? whole : hit;
+    })
     .replace(/\s+/g, ' ')
     .trim();
 }
