@@ -1,5 +1,7 @@
 # 安全策略 / Security Policy
 
+**语言 / Language：** [English](./SECURITY.en.md) · [Français](./SECURITY.fr.md) · [Español](./SECURITY.es.md) · [粵語](./SECURITY.yue.md) · [中文](./SECURITY.md)
+
 ## 支持范围
 
 | 版本 | 状态 | 说明 |
