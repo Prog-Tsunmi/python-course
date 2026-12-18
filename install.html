@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src https://api.github.com; frame-src 'none'; base-uri 'self'; form-action 'none'">
 <title>安装到手机 · 小白学 Python</title>
 <meta name="description" content="小白学 Python 安卓 APK 安装引导：自动识别机型与系统，一键下载并给出允许未知来源、关闭纯净模式、通过 Play Protect 的分步说明。">
 <meta name="theme-color" content="#020618">
@@ -180,7 +180,7 @@ footer.foot a{color:var(--fg-subtle)}
 
   <div class="cta">
     <a class="btn primary" id="dlBtn" href="https://github.com/Prog-Tsunmi/python-course/releases/download/v1.9.2-android/python-course-1.9.2-debug.apk" rel="nofollow">
-      下载 APK <small>v1.9.2 · 5.05 MB</small>
+      下载 APK <small id="dlVersion">v1.9.2 · 5.05 MB</small>
     </a>
     <a class="btn ghost" id="pwaBtn" href="#pwa">不装 APK，用网页版</a>
   </div>
@@ -196,20 +196,50 @@ footer.foot a{color:var(--fg-subtle)}
 
   <div class="card" id="dl">
     <h2 style="margin-top:0">文件信息</h2>
+    <p class="muted" id="fileSync" style="margin-top:-4px">下列数值优先从 GitHub Release 实时读取；读取失败时显示上一次发布的值。</p>
     <dl class="meta">
-      <dt>文件名</dt><dd><code>python-course-1.9.2-debug.apk</code></dd>
-      <dt>大小</dt><dd>5,296,651 字节（约 5.05 MB）</dd>
-      <dt>版本</dt><dd>1.9.2（versionCode 15）· 发布于 2026-12-15</dd>
-      <dt>签名</dt><dd>Android Debug 证书（个人安装 / 内测用，不是商店版本）</dd>
+      <dt>文件名</dt><dd><code id="fname">python-course-1.9.2-debug.apk</code></dd>
+      <dt>大小</dt><dd id="fsize">5,296,688 字节（约 5.05 MB）</dd>
+      <dt>版本</dt><dd id="fver">1.9.2（versionCode 15）· 发布于 2026-12-15</dd>
+      <dt>签名</dt><dd id="fsign">内测证书（debug）：每版证书不同，升级需先卸载。下一版起改为固定正式证书。</dd>
+      <dt>证书指纹</dt><dd><code id="fcert" style="font-size:12px;word-break:break-all">见下方说明 · 正式签名后固定不变</code></dd>
       <dt>SHA-256</dt>
       <dd>
         <div class="sha">
-          <code id="shaVal">e0c73be320a7ebb31b62584140e367c2deccc2dee1bbf80e6ec67e918dec083e</code>
-          <button class="copy" id="shaCopy" type="button" data-copy="e0c73be320a7ebb31b62584140e367c2deccc2dee1bbf80e6ec67e918dec083e">复制</button>
+          <code id="shaVal">da1d238cdade79972d72dc776c77f668b07668b73776cdb6ff37562f4bb77f6b</code>
+          <button class="copy" id="shaCopy" type="button" data-copy="da1d238cdade79972d72dc776c77f668b07668b73776cdb6ff37562f4bb77f6b">复制</button>
         </div>
       </dd>
     </dl>
-    <p class="muted" style="margin-bottom:0">校验方法：电脑上下载后执行 <code>shasum -a 256 python-course-1.9.2-debug.apk</code>（Windows 用 <code>certutil -hashfile 文件 SHA256</code>），结果应与上面一致；不一致说明下载被中断或被替换，重下。</p>
+    <p class="muted" style="margin-bottom:0">校验方法：电脑上下载后执行 <code>shasum -a 256 <span id="shaName">python-course-1.9.2-debug.apk</span></code>（Windows 用 <code>certutil -hashfile 文件 SHA256</code>），结果应与上面一致；不一致说明下载被中断或被替换，重下。</p>
+  </div>
+
+  <h2 id="trust">为什么手机会说"有风险"</h2>
+  <p>三个提示各自是什么意思，以及你能自己核实的三条路——不用只信这页写的字。</p>
+
+  <div class="card">
+    <h3 style="margin-top:0">1. "未知来源" / "未知开发者"</h3>
+    <p>这个 App 没有在 Google Play 上架。安卓从设计上就认为"不是应用商店装的 = 来源不明"，所以一定会提示。这是<strong>渠道标记，不是病毒判定</strong>——手机上任何一个自签名 APK 都会得到同样的提示。</p>
+
+    <h3>2. Play Protect 说"可能有害"</h3>
+    <p>Play Protect 对没有安装量的新包、以及每次签名都变化的包，默认给出保守结论。上一版用的是调试证书、每构建一次就换一张证书，这正是它被标成的直接原因。改固定正式证书后，这个提示会变成普通的"未知开发者"。</p>
+    <p><strong>正确做法</strong>：在这一次的弹窗里点「更多详情 → 仍要安装」。<strong>不要</strong>去关闭 Play Protect 全局开关——那会让你以后对所有真正有害的 App 都不设防。</p>
+
+    <h3>3. 它到底能碰你手机上的什么</h3>
+    <p>本版安装包在 Android 清单里只声明了一项权限：</p>
+    <dl class="meta">
+      <dt>网络</dt><dd><code>android.permission.INTERNET</code>：仅用于首次下载 Python 运行时（Pyodide）和判断课程更新</dd>
+      <dt>没有</dt><dd>相机、麦克风、通讯录、短信、定位、通话记录、外部存储读写，一个都没有</dd>
+    </dl>
+    <p class="muted">不想信这段文字，就自己看：装完进「设置 → 应用 → 小白学 Python → 权限」，那里是系统读出来的真实清单，本页无法伪造。构建日志里也有 <code>aapt2 dump permissions</code> 的原始输出，见 Release 说明里的构建链接。</p>
+
+    <h3>4. 三条自己核实的路</h3>
+    <ul>
+      <li><strong>对哈希</strong>：上面的 SHA-256 由 GitHub Actions 构建后当场算出，和文件一起发布。你本地算出来一样，就说明拿到的确实是这次构建的产物，中间没人替换过。</li>
+      <li><strong>对证书</strong>：正式签名版用一张长期不变的证书，指纹印在上面。以后每个版本指纹都应当相同；哪天变了，就是换了签名人，值得警惕。</li>
+      <li><strong>看构建记录</strong>：Release 说明里有本次构建的 Actions 链接，能看到它从哪个 commit、跑了哪些步骤产出的。</li>
+    </ul>
+    <p class="muted" style="margin-bottom:0">还拿不准就用<a href="#pwa">网页版</a>：功能一样，不需要安装任何文件，也不用授权任何权限。</p>
   </div>
 
   <h2>五步装好</h2>
@@ -231,7 +261,7 @@ footer.foot a{color:var(--fg-subtle)}
     </li>
     <li>
       <h3>Play Protect 提示"未识别应用"→ 仍要安装</h3>
-      <p>这个安装包用的是开发调试证书，不在 Google 的开发者白名单里，所以会弹这个提示。它不代表有病毒。</p>
+      <p>这个安装包是从 GitHub 直接安装的，不在 Google 的开发者白名单里，所以会弹这个提示。它不代表有病毒，原因见上面<a href="#trust">为什么手机会说"有风险"</a>。</p>
       <div class="mock" aria-hidden="true">
         <div class="t">Play 保护机制已阻止</div>
         <div class="b">"小白学 Python"包含有害代码，可能会危害你的设备。</div>
@@ -245,9 +275,9 @@ footer.foot a{color:var(--fg-subtle)}
     </li>
   </ol>
 
-  <div class="note warn">
-    <strong>升级前一定要先导出进度。</strong>每次构建都会重新生成一个调试证书，所以新版和旧版签名不同，装新版会提示"应用未安装"，只能先卸载；卸载会清空 App 里的学习记录。<br>
-    正确顺序：<code>App 内「设置 → 导出进度」→ 卸载旧版 → 安装新版 → 「导入进度」</code>。
+  <div class="note warn" id="upgradeNote">
+    <strong>升级前一定要先导出进度。</strong><span id="upgradeBody">每次构建都会重新生成一个调试证书，所以新版和旧版签名不同，装新版会提示"应用未安装"，只能先卸载；卸载会清空 App 里的学习记录。<br>
+    正确顺序：<code>App 内「设置 → 导出进度」→ 卸载旧版 → 安装新版 → 「导入进度」</code>。</span>
   </div>
 
   <h2 id="brands">按品牌的开关路径</h2>
@@ -476,6 +506,95 @@ footer.foot a{color:var(--fg-subtle)}
   }
 
   var copyBtn = document.getElementById('shaCopy');
+
+  // —— 从 GitHub Release 实时同步文件信息（失败则用本地缓存，再失败保留页面上的兜底值）——
+  var CACHE_KEY = 'pc-release-v1';
+  function fmtBytes(n) {
+    var mb = n / 1048576;
+    var sep = String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return sep + ' 字节（约 ' + mb.toFixed(2) + ' MB）';
+  }
+
+  function setText(id, text) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = text;
+  }
+
+  function applyRelease(rel) {
+    var assets = (rel && rel.assets) || [];
+    var apk = null;
+    for (var i = 0; i < assets.length; i++) {
+      if (/-release\.apk$/i.test(assets[i].name)) { apk = assets[i]; break; }
+    }
+    if (!apk) {
+      for (var j = 0; j < assets.length; j++) {
+        if (/\.apk$/i.test(assets[j].name)) { apk = assets[j]; break; }
+      }
+    }
+    if (!apk) return;
+
+    var signed = /-release\.apk$/i.test(apk.name);
+    var tag = String(rel.tag_name || '').replace(/-android$/i, '');
+    var dl = document.getElementById('dlBtn');
+    if (dl && apk.browser_download_url) dl.setAttribute('href', apk.browser_download_url);
+
+    setText('dlVersion', tag + ' · ' + (apk.size / 1048576).toFixed(2) + ' MB');
+    setText('fname', apk.name);
+    setText('fsize', fmtBytes(apk.size));
+    setText('fver', tag.replace(/^v/, '') + ' · 发布于 ' + String(rel.published_at || '').slice(0, 10));
+    setText('shaName', apk.name);
+
+    var digest = String(apk.digest || '').replace(/^sha256:/i, '');
+    if (/^[0-9a-f]{64}$/i.test(digest)) {
+      setText('shaVal', digest);
+      if (copyBtn) copyBtn.setAttribute('data-copy', digest);
+    }
+
+    if (signed) {
+      setText('fsign', '正式签名：证书长期固定，后续版本可直接覆盖安装升级。');
+      var m = String(rel.body || '').match(/证书\s*SHA-?256\s*\|\s*`?([0-9A-F:]{95})`?/i);
+      if (m) setText('fcert', m[1].toUpperCase());
+      else setText('fcert', '见本页下方的 Release 说明');
+      var up = document.getElementById('upgradeBody');
+      if (up) {
+        up.innerHTML = '正式签名版的证书不会变，以后升级直接覆盖安装即可，不需要卸载。<br>' +
+          '唯一的例外：如果你装过旧的内测版（debug 证书），这一次要先导出进度再卸载一次。<br>' +
+          '顺序：<code>App 内「设置 → 导出进度」→ 卸载旧版 → 安装新版 → 「导入进度」</code>。';
+      }
+    } else {
+      setText('fsign', '内测证书（debug）：每版证书不同，升级需先卸载。正式签名版发布后会替换掉这个文件。');
+    }
+
+    var sync = document.getElementById('fileSync');
+    if (sync) {
+      sync.textContent = '已从 GitHub Release 同步：' + (rel.name || tag) + ' · ' + (signed ? '正式签名版' : '内测签名版');
+    }
+  }
+
+  try {
+    fetch('https://api.github.com/repos/Prog-Tsunmi/python-course/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (data && data.tag_name) {
+          applyRelease(data);
+          try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch (e) {}
+        } else {
+          applyCached();
+        }
+      })
+      .catch(function () { applyCached(); });
+  } catch (e) { applyCached(); }
+
+  function applyCached() {
+    try {
+      var raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return;
+      applyRelease(JSON.parse(raw));
+      var sync = document.getElementById('fileSync');
+      if (sync) sync.textContent += '（当前网络取不到 GitHub 实时数据，以上为上次成功读取的缓存）';
+    } catch (e) {}
+  }
+
   if (copyBtn) {
     copyBtn.addEventListener('click', function () {
       var text = copyBtn.getAttribute('data-copy');
