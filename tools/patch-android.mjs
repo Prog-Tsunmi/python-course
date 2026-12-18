@@ -14,6 +14,40 @@ if (!/versionCode\s+\d+/.test(gradle) || !/versionName\s+"[^"]+"/.test(gradle)) 
 }
 gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
 gradle = gradle.replace(/versionName\s+"[^"]+"/, `versionName "${version}"`);
+
+// —— 正式签名 ——
+// 密钥只走环境变量（CI 从 Secrets 解码到 $RUNNER_TEMP），仓库里不出现任何 keystore 或口令。
+// 没有 ANDROID_KEYSTORE_PATH 时保持 Capacitor 默认（debug 签名），本地开发不受影响。
+let signed = false;
+if (process.env.ANDROID_KEYSTORE_PATH) {
+  const required = ['ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD'];
+  const missing = required.filter((k) => !process.env[k]);
+  if (missing.length) throw new Error(`缺少签名环境变量：${missing.join(', ')}`);
+
+  if (!/signingConfigs\s*\{/.test(gradle)) {
+    const block = [
+      '    signingConfigs {',
+      '        release {',
+      '            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))',
+      '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
+      '            keyAlias System.getenv("ANDROID_KEY_ALIAS")',
+      '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
+      '            enableV1Signing true',
+      '            enableV2Signing true',
+      '        }',
+      '    }'
+    ].join('\n');
+    if (!/\nandroid\s*\{/.test(gradle)) throw new Error('android/app/build.gradle 结构异常：找不到 android {}');
+    gradle = gradle.replace(/\nandroid\s*\{/, `\nandroid {\n${block}`);
+  }
+
+  if (!/signingConfig\s+signingConfigs\.release/.test(gradle)) {
+    if (!/buildTypes\s*\{[\s\S]*?release\s*\{/.test(gradle)) throw new Error('android/app/build.gradle 结构异常：找不到 buildTypes.release');
+    gradle = gradle.replace(/(buildTypes\s*\{[\s\S]*?release\s*\{)/, '$1\n            signingConfig signingConfigs.release');
+  }
+  signed = true;
+}
+
 await writeFile(gradlePath, gradle);
 
 let manifest = await readFile(manifestPath, 'utf8');
@@ -30,4 +64,6 @@ if (/android:allowBackup="true"/.test(manifest)) {
   manifest = manifest.replace('<application', '<application\n        android:allowBackup="false"');
 }
 await writeFile(manifestPath, manifest);
-console.log(`android project patched: version ${version} (${versionCode}) / adjustResize / allowBackup=false`);
+console.log(
+  `android project patched: version ${version} (${versionCode}) / adjustResize / allowBackup=false / signing=${signed ? 'release' : 'debug'}`
+);
