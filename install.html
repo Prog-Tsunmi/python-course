@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'">
+<title>安装到手机 · 小白学 Python</title>
+<meta name="description" content="小白学 Python 安卓 APK 安装引导：自动识别机型与系统，一键下载并给出允许未知来源、关闭纯净模式、通过 Play Protect 的分步说明。">
+<meta name="theme-color" content="#020618">
+<link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+<style>
+:root{
+  --canvas:#020618; --surface:#0f172b; --raised:#1d293d; --line:#1d293d; --line-strong:#314158;
+  --fg:#f1f5f9; --fg-body:#e2e8f0; --fg-muted:#cad5e2; --fg-subtle:#90a1b9; --fg-faint:#45556c;
+  --accent:#00d294; --accent-strong:#5ee9b5; --accent-soft:rgba(0,210,148,.12); --accent-line:rgba(52,211,153,.22);
+  --warn:#fbbf24; --warn-soft:rgba(251,191,36,.12); --danger:#ff667f; --danger-soft:rgba(255,102,127,.12);
+  --radius:12px; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--canvas); color:var(--fg-body);
+  font:16px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  padding:0 0 64px;
+}
+a{color:var(--accent-strong);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:780px;margin:0 auto;padding:0 20px}
+header.site{position:sticky;top:0;z-index:10;background:rgba(2,6,24,.86);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header.site .wrap{display:flex;align-items:center;gap:12px;height:56px}
+.brand{font-weight:700;color:var(--fg);letter-spacing:.2px}
+.brand span{color:var(--accent)}
+header.site nav{margin-left:auto;display:flex;gap:16px;font-size:14px}
+header.site nav a{color:var(--fg-subtle)}
+header.site nav a:hover{color:var(--fg)}
+h1{font-size:clamp(26px,5.2vw,34px);line-height:1.25;margin:36px 0 12px;color:var(--fg);letter-spacing:-.4px}
+h2{font-size:20px;margin:44px 0 12px;color:var(--fg);letter-spacing:-.2px}
+h3{font-size:16px;margin:22px 0 8px;color:var(--fg)}
+p{margin:10px 0}
+.lead{color:var(--fg-muted);font-size:17px}
+.muted{color:var(--fg-subtle);font-size:14px}
+code,.mono{font-family:var(--mono);font-size:13.5px}
+code{background:#11111b;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--accent-strong)}
+
+/* 微信横幅 */
+.banner{display:none;margin-top:16px;border:1px solid rgba(251,191,36,.35);background:var(--warn-soft);border-radius:var(--radius);padding:14px 16px;color:#fde68a;font-size:15px}
+.banner strong{color:#fef3c7}
+body[data-env="wechat"] .banner{display:block}
+
+/* 首屏 */
+.detect{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:18px 0 6px;font-size:15px;color:var(--fg)}
+.detect .chip{display:inline-flex;align-items:center;gap:6px;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent-strong);border-radius:999px;padding:4px 12px;font-size:13.5px;font-weight:600}
+.detect .chip.neutral{background:var(--raised);border-color:var(--line-strong);color:var(--fg-muted)}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin:22px 0 8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:10px;font-weight:700;font-size:16px;border:1px solid transparent;cursor:pointer;text-decoration:none}
+.btn.primary{background:var(--accent);color:#04170f;box-shadow:0 6px 20px rgba(0,210,148,.22)}
+.btn.primary:hover{background:var(--accent-strong);text-decoration:none}
+.btn.ghost{background:transparent;border-color:var(--line-strong);color:var(--fg-body)}
+.btn.ghost:hover{border-color:var(--fg-subtle);text-decoration:none}
+.btn small{font-weight:500;opacity:.8;font-size:13px}
+.hint{font-size:13.5px;color:var(--fg-subtle);margin-top:6px}
+
+/* 卡片 */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;margin:16px 0}
+.card > :first-child{margin-top:0}
+.card > :last-child{margin-bottom:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}}
+
+/* 文件信息表 */
+dl.meta{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0;font-size:14px}
+dl.meta dt{color:var(--fg-subtle);white-space:nowrap}
+dl.meta dd{margin:0;color:var(--fg-body);word-break:break-all}
+.sha{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sha code{font-size:12.5px;line-height:1.5;word-break:break-all}
+button.copy{background:var(--raised);border:1px solid var(--line-strong);color:var(--fg-muted);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;min-height:36px}
+button.copy:hover{color:var(--fg);border-color:var(--fg-subtle)}
+button.copy[data-done="1"]{color:var(--accent-strong);border-color:var(--accent-line)}
+
+/* 步骤 */
+ol.steps{list-style:none;counter-reset:s;padding:0;margin:18px 0}
+ol.steps > li{counter-increment:s;position:relative;padding:0 0 26px 52px;margin:0}
+ol.steps > li::before{
+  content:counter(s);position:absolute;left:0;top:-2px;width:32px;height:32px;border-radius:50%;
+  background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent-strong);
+  font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;
+}
+ol.steps > li::after{content:"";position:absolute;left:15px;top:36px;bottom:4px;width:1px;background:var(--line-strong)}
+ol.steps > li:last-child::after{display:none}
+ol.steps h3{margin:4px 0 6px}
+ol.steps p{margin:6px 0;color:var(--fg-muted)}
+
+/* 弹窗示意 */
+.mock{border:1px solid var(--line-strong);border-radius:12px;background:#0b1120;padding:16px;max-width:360px;margin:12px 0;font-size:14px}
+.mock .t{color:var(--fg);font-weight:600;margin-bottom:6px}
+.mock .b{color:var(--fg-muted)}
+.mock .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+.mock .acts span{border-radius:8px;padding:6px 14px;font-size:13px;border:1px solid var(--line-strong);color:var(--fg-subtle)}
+.mock .acts span.on{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent-strong);font-weight:600}
+
+/* 品牌分支 */
+details.brand{border:1px solid var(--line);border-radius:10px;background:var(--surface);margin:10px 0;overflow:hidden}
+details.brand[open]{border-color:var(--line-strong)}
+details.brand > summary{cursor:pointer;padding:14px 16px;font-weight:600;color:var(--fg);list-style:none;display:flex;align-items:center;gap:10px;min-height:48px}
+details.brand > summary::-webkit-details-marker{display:none}
+details.brand > summary::after{content:"展开";margin-left:auto;font-size:12.5px;color:var(--fg-faint);font-weight:400}
+details.brand[open] > summary::after{content:"收起"}
+details.brand[data-match="1"]{border-color:var(--accent-line);box-shadow:0 0 0 1px var(--accent-line) inset}
+details.brand[data-match="1"] > summary::before{content:"你的机型";background:var(--accent);color:#04170f;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px}
+details.brand .inner{padding:2px 16px 16px;border-top:1px solid var(--line);color:var(--fg-muted);font-size:14.5px}
+.path{display:block;margin:8px 0;padding:10px 12px;background:#0b1120;border-radius:8px;border:1px solid var(--line);color:var(--fg-body);font-size:14px;line-height:1.9}
+
+/* 表格 */
+.tblwrap{margin:14px 0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--raised);color:var(--fg);font-weight:600;font-size:13px;letter-spacing:.2px}
+tr:last-child td{border-bottom:none}
+td{color:var(--fg-muted)}
+td strong{color:var(--fg)}
+@media(max-width:640px){
+  .tblwrap{border:none;border-radius:0}
+  table,tbody,tr,td{display:block;width:100%}
+  thead{display:none}
+  tr{border:1px solid var(--line);border-radius:10px;margin-bottom:10px;background:var(--surface);padding:4px 0}
+  td{border:none;padding:6px 14px}
+  td::before{content:attr(data-k);display:block;font-size:12px;color:var(--fg-faint);margin-bottom:2px}
+}
+
+/* 二维码 */
+.qr{display:none;align-items:center;gap:18px;margin:18px 0;padding:16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+body[data-env="desktop"] .qr{display:flex}
+.qr img{width:132px;height:132px;border-radius:8px;background:#fff;padding:6px;image-rendering:pixelated}
+.qr div{font-size:14px;color:var(--fg-muted)}
+.qr b{color:var(--fg);display:block;margin-bottom:4px}
+
+.note{border-left:3px solid var(--accent-line);background:var(--accent-soft);padding:12px 14px;border-radius:0 10px 10px 0;font-size:14.5px;color:var(--fg-body);margin:14px 0}
+.note.warn{border-left-color:rgba(251,191,36,.5);background:var(--warn-soft);color:#fde68a}
+.note.bad{border-left-color:rgba(255,102,127,.5);background:var(--danger-soft);color:#ffd0d8}
+hr.sep{border:none;border-top:1px solid var(--line);margin:40px 0 0}
+footer.foot{margin-top:40px;font-size:13px;color:var(--fg-faint);line-height:1.9}
+footer.foot a{color:var(--fg-subtle)}
+.skip{position:absolute;left:-9999px}
+</style>
+</head>
+<body data-env="unknown">
+<a class="skip" href="#dl">跳到下载</a>
+
+<header class="site">
+  <div class="wrap">
+    <div class="brand">小白学 <span>Python</span></div>
+    <nav>
+      <a href="./">网页版</a>
+      <a href="https://github.com/Prog-Tsunmi/python-course/wiki/安卓-APK">Wiki</a>
+      <a href="https://github.com/Prog-Tsunmi/python-course/releases">所有版本</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="banner" id="wechatBanner">
+    <strong>你现在在微信 / QQ 里打开这个页面，无法直接下载安装包。</strong><br>
+    点右上角「…」→「在浏览器打开」，再回来点下面的下载按钮。
+  </div>
+
+  <h1>安装到手机</h1>
+  <p class="lead">一个 5 MB 的离线课程 App：78 节课、165 道自动判题，不注册、不联网也能做题，学习进度只存在你自己的手机里。</p>
+
+  <div class="detect" id="detect">
+    <span class="chip neutral" id="detectChip">当前设备（未启用机型识别）</span>
+    <span class="muted" id="detectNote">按下面对应系统的步骤操作即可。</span>
+  </div>
+
+  <noscript>
+    <div class="banner" style="display:block">
+      你的浏览器禁用了脚本，所以无法自动识别机型。不影响安装：直接看下面<a href="#brands">按品牌的开关路径</a>，找到自己的品牌照着点。
+    </div>
+  </noscript>
+
+  <div class="cta">
+    <a class="btn primary" id="dlBtn" href="https://github.com/Prog-Tsunmi/python-course/releases/download/v1.9.2-android/python-course-1.9.2-debug.apk" rel="nofollow">
+      下载 APK <small>v1.9.2 · 5.05 MB</small>
+    </a>
+    <a class="btn ghost" id="pwaBtn" href="#pwa">不装 APK，用网页版</a>
+  </div>
+  <div class="hint" id="dlHint">下载的是官方 Release 文件。装不上、报错，先看下面的<a href="#trouble">装不上对照表</a>。</div>
+
+  <div class="qr" id="qrBox">
+    <img id="qrImg" alt="扫码在手机上打开本页" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJQAAACUAQAAAABdRz15AAABPUlEQVR4nM2WwY0cMQwES4v7tzLY/MPaDFoRlB+y7+GzHwcuYOszIIEpkE1R5JLfz3l8ccG/8621Nntx1l7XmPGi0K5njtcYxrw2+2w5bFh7xvu4n+0+svZ3Y/mL73hePasd8z5ANqs79FlkVo/lgnyaB/Ka8FAVgqWqdsYLpIFWApnxHrzCiyZPNtChfkiDtdE0YZxvlIjQZpovYhO1NZROeUoRQiE2U16Tlqi+RT9tmiSkdKxf2yS/9IvTfGtrEUopYx6BthrbqX4PCPpMNq8F53v//jG+hiIVyli/pN6rDE3nPBOVpLfKYx5Nch8u5/2bgLHtJY77TcWkxZjx/QNigkLe079Jm9ttb9CPBFMxwHAeXV8WbHYrZzo/ws8K30oP47v7gRx2X4RNp/MNErHKnXSzfeOL67/ad38ALokTKUAd8koAAAAASUVORK5CYII=">
+    <div>
+      <b>在手机上打开本页</b>
+      扫码后手机会自动识别机型，直接给出对应品牌的开关路径。
+    </div>
+  </div>
+
+  <div class="card" id="dl">
+    <h2 style="margin-top:0">文件信息</h2>
+    <dl class="meta">
+      <dt>文件名</dt><dd><code>python-course-1.9.2-debug.apk</code></dd>
+      <dt>大小</dt><dd>5,296,651 字节（约 5.05 MB）</dd>
+      <dt>版本</dt><dd>1.9.2（versionCode 15）· 发布于 2026-12-15</dd>
+      <dt>签名</dt><dd>Android Debug 证书（个人安装 / 内测用，不是商店版本）</dd>
+      <dt>SHA-256</dt>
+      <dd>
+        <div class="sha">
+          <code id="shaVal">e0c73be320a7ebb31b62584140e367c2deccc2dee1bbf80e6ec67e918dec083e</code>
+          <button class="copy" id="shaCopy" type="button" data-copy="e0c73be320a7ebb31b62584140e367c2deccc2dee1bbf80e6ec67e918dec083e">复制</button>
+        </div>
+      </dd>
+    </dl>
+    <p class="muted" style="margin-bottom:0">校验方法：电脑上下载后执行 <code>shasum -a 256 python-course-1.9.2-debug.apk</code>（Windows 用 <code>certutil -hashfile 文件 SHA256</code>），结果应与上面一致；不一致说明下载被中断或被替换，重下。</p>
+  </div>
+
+  <h2>五步装好</h2>
+  <p class="muted">下面的路径以识别出的品牌为准；没识别对就直接看<a href="#brands">品牌路径总表</a>。</p>
+
+  <ol class="steps">
+    <li>
+      <h3>点上面的按钮下载</h3>
+      <p>文件约 5 MB，用手机自带浏览器下载即可。如果下到的文件后缀变成了 <code>.zip</code>、<code>.bin</code>，或被"下载器"接管，说明被改名了——用浏览器自带的下载重下一次，后缀必须是 <code>.apk</code>。</p>
+    </li>
+    <li>
+      <h3>允许这个浏览器"安装未知应用"</h3>
+      <p>这是 Android 的必要动作：系统默认只允许从应用商店装东西。识别到品牌后，下面的<a href="#brands">品牌路径</a>会自动展开你那一栏，照着点一遍就行。</p>
+      <p class="hint">Android 14 起系统只按"来源应用"逐个授权，找不到全局开关是正常的。</p>
+    </li>
+    <li>
+      <h3>如果提示"纯净模式"拦截</h3>
+      <p>小米 / 华为 / 荣耀会额外拦一层，提示"未经华为安全检测""纯净模式已开启"之类。需要先退出纯净模式再安装，装完可以再打开。<a href="#brands">品牌路径</a>里写了退出入口。</p>
+    </li>
+    <li>
+      <h3>Play Protect 提示"未识别应用"→ 仍要安装</h3>
+      <p>这个安装包用的是开发调试证书，不在 Google 的开发者白名单里，所以会弹这个提示。它不代表有病毒。</p>
+      <div class="mock" aria-hidden="true">
+        <div class="t">Play 保护机制已阻止</div>
+        <div class="b">"小白学 Python"包含有害代码，可能会危害你的设备。</div>
+        <div class="acts"><span>好</span><span class="on">更多详情 → 仍要安装</span></div>
+      </div>
+      <p>点「更多详情」→「仍要安装」。如果连这个按钮都没有（部分国产 ROM），说明被系统级安全中心拦了，去安全中心里找安装拦截记录，选"继续安装"。</p>
+    </li>
+    <li>
+      <h3>打开 App，第一次等它下载 Python 运行时</h3>
+      <p>首次运行会下载 Pyodide（约 10 MB），大约 10–30 秒，建议在 Wi-Fi 下完成。之后整个课程和判题都在本机运行，飞行模式也能刷题。</p>
+    </li>
+  </ol>
+
+  <div class="note warn">
+    <strong>升级前一定要先导出进度。</strong>每次构建都会重新生成一个调试证书，所以新版和旧版签名不同，装新版会提示"应用未安装"，只能先卸载；卸载会清空 App 里的学习记录。<br>
+    正确顺序：<code>App 内「设置 → 导出进度」→ 卸载旧版 → 安装新版 → 「导入进度」</code>。
+  </div>
+
+  <h2 id="brands">按品牌的开关路径</h2>
+  <p class="muted">找不到"特殊权限"之类的入口时，直接在设置顶部搜索"安装未知应用"。</p>
+
+  <details class="brand" data-brand="xiaomi">
+    <summary>小米 / Redmi / POCO</summary>
+    <div class="inner">
+      <span class="path">允许安装：设置 → 应用设置 → 应用管理 → 右上角「⋮」→ 特殊权限 → 安装未知应用 → 选择你用的浏览器 → 允许</span>
+      <span class="path">关闭纯净模式：设置 → 安全 → 纯净模式 → 关闭（装完可再打开）</span>
+      <p>部分 MIUI / HyperOS 版本入口在「设置 → 应用设置 → 授权管理 → 特殊权限」。安装时若弹"小米安全检测"，选「继续安装」并勾选"已知风险"。</p>
+    </div>
+  </details>
+
+  <details class="brand" data-brand="huawei">
+    <summary>华为</summary>
+    <div class="inner">
+      <span class="path">允许安装：设置 → 安全 → 更多安全设置 → 外部来源应用下载 → 选择浏览器 → 允许</span>
+      <span class="path">关闭纯净模式：设置 → 系统和更新 → 纯净模式 → 退出</span>
+      <p>鸿蒙 4 / HarmonyOS NEXT 的"应用管控中心"可能弹"建议从应用市场安装"，选「继续安装」→「仍然允许」。</p>
+    </div>
+  </details>
+
+  <details class="brand" data-brand="honor">
+    <summary>荣耀</summary>
+    <div class="inner">
+      <span class="path">允许安装：设置 → 安全 → 更多安全设置 → 外部来源应用下载 → 允许</span>
+      <span class="path">关闭纯净模式：设置 → 系统和更新 → 纯净模式 → 退出</span>
+      <p>MagicOS 与华为路径基本一致；若在"应用市场 → 我的 → 设置"里有安装校验，也一并关掉。</p>
+    </div>
+  </details>
+
+  <details class="brand" data-brand="oppo">
+    <summary>OPPO / 一加 / realme</summary>
+    <div class="inner">
+      <span class="path">允许安装：设置 → 密码与安全（或"安全"）→ 系统安全 → 外部来源应用 → 选择浏览器 → 允许</span>
+      <p>ColorOS 会弹"此应用未经安全检测"，选「继续安装」；部分版本还要在「手机管家 → 支付保护」之外关掉"安装校验"。</p>
+    </div>
+  </details>
+
+  <details class="brand" data-brand="vivo">
+    <summary>vivo / iQOO</summary>
+    <div class="inner">
+      <span class="path">允许安装：设置 → 更多设置 → 权限管理 → 安装未知应用 → 选择浏览器 → 允许</span>
+      <p>OriginOS 若提示"该应用来源未知"，选「继续安装」；"应用隔离箱"里如果没有该应用属正常。</p>
+    </div>
+  </details>
+
+  <details class="brand" data-brand="samsung">
+    <summary>三星</summary>
+    <div class="inner">
+      <span class="path">允许安装：设置 → 应用程序 → 右上角「⋮」→ 特殊访问权限 → 安装未知应用 → 选择浏览器 → 允许</span>
+      <p>One UI 可能提示"自动拦截器已阻止"，去「设置 → 安全和隐私 → 自动拦截器」临时关闭。</p>
+    </div>
+  </details>
+
+  <details class="brand" data-brand="pixel">
+    <summary>原生 Android / Pixel / 其它</summary>
+    <div class="inner">
+      <span class="path">允许安装：安装时弹窗 →「设置」→ 允许来自此来源 → 返回 → 安装</span>
+      <p>Android 14+ 只按来源应用授权；「Play 保护机制」提示时选「更多详情 → 仍要安装」。</p>
+    </div>
+  </details>
+
+  <details class="brand" data-brand="generic">
+    <summary>其它品牌 / 没识别出来</summary>
+    <div class="inner">
+      <p>通用做法：安装时会弹"为了安全，你的手机不允许安装来自此来源的未知应用"→ 点「设置」→ 打开「允许来自此来源」→ 返回 → 继续安装。</p>
+      <p>找不到入口就在系统设置里搜索关键字：<code>安装未知应用</code>、<code>外部来源</code>、<code>未知来源</code>。</p>
+    </div>
+  </details>
+
+  <h2 id="trouble">装不上对照表</h2>
+  <div class="tblwrap">
+    <table>
+      <thead><tr><th>看到的现象</th><th>原因</th><th>怎么处理</th></tr></thead>
+      <tbody>
+        <tr>
+          <td data-k="现象"><strong>解析软件包时出现问题</strong></td>
+          <td data-k="原因">文件没下完，或被下载器改了后缀</td>
+          <td data-k="处理">删掉重下，确认后缀是 <code>.apk</code>、大小 5,296,651 字节；用浏览器自带下载，别用第三方下载器</td>
+        </tr>
+        <tr>
+          <td data-k="现象"><strong>应用未安装</strong></td>
+          <td data-k="原因">手机上已有同名 App，但签名不同（每版 CI 重新生成调试证书）</td>
+          <td data-k="处理">旧版里「导出进度」→ 卸载 → 装新版 → 「导入进度」</td>
+        </tr>
+        <tr>
+          <td data-k="现象"><strong>Play 保护机制已阻止</strong></td>
+          <td data-k="原因">调试证书不在 Google 白名单</td>
+          <td data-k="处理">「更多详情」→「仍要安装」</td>
+        </tr>
+        <tr>
+          <td data-k="现象"><strong>被"纯净模式 / 安全检测"拦截</strong></td>
+          <td data-k="原因">厂商安全策略</td>
+          <td data-k="处理">退出纯净模式后重装，装完再打开；见上方品牌路径</td>
+        </tr>
+        <tr>
+          <td data-k="现象"><strong>提示存储空间不足</strong></td>
+          <td data-k="原因">安装包 + 首次运行时约需 30 MB</td>
+          <td data-k="处理">清理空间后重试；不需要预留几百 MB</td>
+        </tr>
+        <tr>
+          <td data-k="现象"><strong>点下载没反应 / 一直转圈</strong></td>
+          <td data-k="原因">在微信、QQ 内置浏览器里</td>
+          <td data-k="处理">右上角「…」→「在浏览器打开」，再点下载</td>
+        </tr>
+        <tr>
+          <td data-k="现象"><strong>下载被识别成 .zip</strong></td>
+          <td data-k="原因">下载器猜测 MIME 类型</td>
+          <td data-k="处理">重命名为 <code>python-course-1.9.2-debug.apk</code> 后仍可安装</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="pwa">不想装 APK：直接用网页版</h2>
+  <p>网页版和 APK 是同一套课程，判定、进度、笔记都在你自己的浏览器里。区别只有一个：网页版需要浏览器，APK 有独立图标。</p>
+  <div class="grid2">
+    <div class="card">
+      <h3 style="margin-top:0">Android / 桌面 Chrome、Edge</h3>
+      <p>打开<a href="./">网页版</a>→ 地址栏右侧出现"安装"图标，或菜单「安装应用 / 添加到主屏幕」。</p>
+      <p class="muted">装好后有独立图标、可离线，自动更新，不涉及签名和未知来源。</p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">iPhone / iPad</h3>
+      <p>Safari 打开<a href="./">网页版</a>→ 底部「分享」→「添加到主屏幕」。</p>
+      <p class="muted">iOS 不允许安装第三方 APK，网页版是唯一方式；添加到主屏幕后同样能离线使用。</p>
+    </div>
+  </div>
+
+  <h2>帮长辈装：电脑一行命令</h2>
+  <p>手机开「开发者选项 → USB 调试」，连上电脑后：</p>
+  <p><code>adb install -r python-course-1.9.2-debug.apk</code></p>
+  <p class="muted">用 <code>adb install</code> 装可以完全绕过"未知来源"和"纯净模式"的交互，但仍受签名限制：换了签名必须先 <code>adb uninstall io.github.progtsunmi.pythoncourse</code>（会清数据，先导出）。</p>
+
+  <hr class="sep">
+  <footer class="foot">
+    小白学 Python v1.9.2 · 本页更新于 2026-12-18 ·
+    <a href="https://github.com/Prog-Tsunmi/python-course/releases">Release 列表</a> ·
+    <a href="https://github.com/Prog-Tsunmi/python-course/wiki/安卓-APK">Wiki：安卓 APK</a> ·
+    <a href="https://github.com/Prog-Tsunmi/python-course/blob/main/LICENSE">Tsunmi Source Available License v3.5</a><br>
+    APK 为调试签名，仅适合个人安装与内测；本页不收集任何信息，也不向外部发起请求。
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var ua = navigator.userAgent || '';
+  var body = document.body;
+
+  var isWeChat = /MicroMessenger/i.test(ua);
+  var isQQ = /\bQQ\/[\d.]+/i.test(ua) || /QQBrowser/i.test(ua);
+  var isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var androidVersion = (ua.match(/Android\s+([\d.]+)/i) || [])[1] || '';
+  var model = (ua.match(/Android\s+[\d.]+;\s*([^;)]+?)(?:\s+Build|\))/i) || [])[1] || '';
+
+  var BRANDS = [
+    { id: 'samsung', label: '三星', re: /^(SM-|GT-|SCH-|SGH-)/i },
+    { id: 'realme',  label: 'realme', re: /^RMX/i },
+    { id: 'oppo',    label: 'OPPO / 一加', re: /^(CPH|PECM|PJZ|PHK|PGZ|PBEM|LE2|IN2|KB2|NE2)/i },
+    { id: 'vivo',    label: 'vivo / iQOO', re: /^(V\d{4}|PD\d|I\d{4})/i },
+    { id: 'xiaomi',  label: '小米 / Redmi', re: /^(Mi\s|Mi-|MI\s|Redmi|POCO|M\d{4}[A-Z]|2[0-3]\d{3,}[A-Z]{2,})/i },
+    { id: 'huawei',  label: '华为', re: /^(HW-|ELS-|ANA-|NOH-|BLA-|TAS-|LIO-|VOG-|ELE-|JAD-)/i },
+    { id: 'honor',   label: '荣耀', re: /^(ANY-|REA-|BVL-|ELP-|CRT-|RKY-)/i },
+    { id: 'pixel',   label: 'Pixel / 原生 Android', re: /Pixel/i }
+  ];
+
+  function detectBrand() {
+    if (!model) return null;
+    for (var i = 0; i < BRANDS.length; i++) {
+      if (BRANDS[i].re.test(model)) return BRANDS[i];
+    }
+    return null;
+  }
+
+  var brand = detectBrand();
+  var chip = document.getElementById('detectChip');
+  var note = document.getElementById('detectNote');
+  var dlHint = document.getElementById('dlHint');
+  var pwaBtn = document.getElementById('pwaBtn');
+
+  function setChip(text, neutral) {
+    chip.textContent = text;
+    if (neutral) chip.classList.add('neutral');
+  }
+
+  if (isIOS) {
+    body.dataset.env = isWeChat ? 'wechat' : 'ios';
+    setChip('iPhone / iPad', true);
+    note.textContent = 'iOS 不能安装 APK，请用下方的网页版方式。';
+    pwaBtn.className = 'btn primary';
+    pwaBtn.textContent = '用网页版（推荐）';
+    var dl = document.getElementById('dlBtn');
+    dl.className = 'btn ghost';
+    dl.firstChild.textContent = '仍要下载 APK ';
+    dl.parentNode.insertBefore(pwaBtn, dl);
+    dlHint.innerHTML = 'iOS 需要 sideload 工具（如 AltStore）才能装 APK，普通用户不建议。直接用网页版更省事。';
+  } else if (androidVersion) {
+    body.dataset.env = isWeChat || isQQ ? 'wechat' : 'android';
+    var parts = ['Android ' + androidVersion];
+    if (brand) parts.push(brand.label);
+    if (model) parts.push(model);
+    setChip('检测到：' + parts.join(' · '));
+    if (brand) {
+      var card = document.querySelector('details.brand[data-brand="' + brand.id + '"]');
+      if (card) {
+        card.dataset.match = '1';
+        card.open = true;
+        note.textContent = '已展开你的机型路径，直接照着点。';
+      }
+    } else {
+      var generic = document.querySelector('details.brand[data-brand="generic"]');
+      if (generic) { generic.dataset.match = '1'; generic.open = true; }
+      note.textContent = '没识别出具体品牌，已展开通用路径。';
+    }
+  } else {
+    body.dataset.env = 'desktop';
+    setChip('电脑浏览器', true);
+    note.textContent = '在手机上打开本页会自动识别机型；也可以扫上面的二维码。';
+  }
+
+  if (isWeChat || isQQ) {
+    body.dataset.env = isIOS ? 'wechat' : (androidVersion ? 'wechat' : 'desktop');
+  }
+
+  var copyBtn = document.getElementById('shaCopy');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', function () {
+      var text = copyBtn.getAttribute('data-copy');
+      var done = function () {
+        copyBtn.textContent = '已复制';
+        copyBtn.dataset.done = '1';
+        setTimeout(function () { copyBtn.textContent = '复制'; copyBtn.dataset.done = '0'; }, 1800);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallback(text, done); });
+      } else {
+        fallback(text, done);
+      }
+    });
+  }
+
+  function fallback(text, done) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+})();
+</script>
+</body>
+</html>
