@@ -1,6 +1,7 @@
 name: Build Android APK
 
-# 1.9.2：安全整改版（Code scanning 告警逐条修复、Pyodide CDN 白名单、SW 消息同源校验），功能同 1.9.0
+# 1.9.2：安全整改版 + 正式签名（Secrets: ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD）
+# 未配置密钥时自动回退 debug 签名，构建不会失败
 on:
   workflow_dispatch:
   push:
@@ -31,6 +32,11 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.ver.outputs.version }}
+      file: ${{ steps.stage.outputs.file }}
+      cert: ${{ steps.stage.outputs.cert }}
+      sha: ${{ steps.stage.outputs.sha }}
+      size: ${{ steps.stage.outputs.size }}
+      flavor: ${{ steps.stage.outputs.flavor }}
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -75,7 +81,28 @@ jobs:
             npx cap add android
           fi
 
+      - name: Prepare release signing key
+        id: sign
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_B64:-}" ]; then
+            echo "signed=0" >> "$GITHUB_OUTPUT"
+            echo "::warning title=未配置签名密钥::ANDROID_KEYSTORE_B64 为空，本次回退 debug 签名；用户会看到『每版证书不同』"
+            exit 0
+          fi
+          KS="$RUNNER_TEMP/release.jks"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$KS"
+          chmod 600 "$KS"
+          echo "ANDROID_KEYSTORE_PATH=$KS" >> "$GITHUB_ENV"
+          echo "signed=1" >> "$GITHUB_OUTPUT"
+
       - name: Patch Android metadata
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: node tools/patch-android.mjs
 
       - name: Set up Gradle
@@ -83,15 +110,74 @@ jobs:
         with:
           gradle-version: 8.11.1
 
-      - name: Build debug APK
+      - name: Build APK
         working-directory: android
-        run: gradle assembleDebug --no-daemon
+        run: |
+          set -euo pipefail
+          if [ -n "${ANDROID_KEYSTORE_PATH:-}" ]; then
+            gradle assembleRelease --no-daemon
+            APK="app/build/outputs/apk/release/app-release.apk"
+            echo "FLAVOR=release" >> "$GITHUB_ENV"
+          else
+            gradle assembleDebug --no-daemon
+            APK="app/build/outputs/apk/debug/app-debug.apk"
+            echo "FLAVOR=debug" >> "$GITHUB_ENV"
+          fi
+          test -f "$APK"
+          echo "APK_PATH=$PWD/$APK" >> "$GITHUB_ENV"
+
+      - name: Verify APK · 签名 / 哈希 / 权限
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          "$BT/apksigner" verify --verbose --print-certs "$APK_PATH" | tee "$RUNNER_TEMP/apksigner.txt"
+          CERT=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/apksigner.txt" | head -1)
+          if [ -z "$CERT" ]; then echo "无法读取证书指纹" >&2; exit 1; fi
+          SHA=$(sha256sum "$APK_PATH" | cut -d' ' -f1)
+          SIZE=$(stat -c%s "$APK_PATH")
+          {
+            echo "CERT_SHA256=$CERT"
+            echo "APK_SHA256=$SHA"
+            echo "APK_SIZE=$SIZE"
+          } >> "$GITHUB_ENV"
+          "$BT/aapt2" dump permissions "$APK_PATH" | sed -n 's/^uses-permission: name=.\(.*\).$/- \1/p' > "$RUNNER_TEMP/perms.md" || true
+          {
+            echo "### APK 校验结果"
+            echo ""
+            echo "| 项目 | 值 |"
+            echo "| --- | --- |"
+            echo "| 文件 | \`$(basename "$APK_PATH")\` |"
+            echo "| 大小 | $SIZE 字节 |"
+            echo "| 构建类型 | $FLAVOR |"
+            echo "| SHA-256 | \`$SHA\` |"
+            echo "| 证书 SHA-256 | \`$CERT\` |"
+            echo ""
+            echo "#### 申请的系统权限"
+            echo ""
+            cat "$RUNNER_TEMP/perms.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stage artifact
+        id: stage
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          NAME="python-course-${{ steps.ver.outputs.version }}-${FLAVOR}.apk"
+          cp "$APK_PATH" "dist/$NAME"
+          printf '%s  %s\n' "$APK_SHA256" "$NAME" > "dist/$NAME.sha256"
+          {
+            echo "file=$NAME"
+            echo "cert=$CERT_SHA256"
+            echo "sha=$APK_SHA256"
+            echo "size=$APK_SIZE"
+            echo "flavor=$FLAVOR"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: python-course-stable-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: dist/*
           if-no-files-found: error
           retention-days: 30
 
@@ -114,16 +200,45 @@ jobs:
       - name: Publish stable APK to GitHub Release
         env:
           VERSION: ${{ needs.build.outputs.version }}
+          ASSET: ${{ needs.build.outputs.file }}
+          CERT: ${{ needs.build.outputs.cert }}
+          SHA: ${{ needs.build.outputs.sha }}
+          SIZE: ${{ needs.build.outputs.size }}
+          FLAVOR: ${{ needs.build.outputs.flavor }}
         run: |
           set -euo pipefail
           if [ -z "${VERSION:-}" ]; then echo "无法确定版本号" >&2; exit 1; fi
           TAG="v${VERSION}-android"
           TITLE="小白学 Python · Android APK（v${VERSION}）"
-          NOTES="小白学 Python v${VERSION} 稳定版 APK：简体中文 / English / Français / Español / 粵語五语言，78 节课程与 165 道自动判题；本版逐条修复 GitHub Code scanning 告警（Pyodide CDN 主机白名单、Service Worker 消息同源校验、正则锚点与临时文件处理），功能与课程内容不变。debug 签名，仅适合个人安装与内测。Copyright (c) 2026 tsunmi. Licensed under the Tsunmi Source Available License v3.5: https://github.com/Prog-Tsunmi/About-Me/blob/main/LICENSE"
+
+          if [ "$FLAVOR" = "release" ]; then
+            SIGN_NOTE="正式签名（固定证书，后续版本可覆盖安装升级，无需卸载）。"
+          else
+            SIGN_NOTE="debug 签名，仅适合个人安装与内测（每版证书不同，升级前先导出进度）。"
+          fi
+
+          NOTES=$(printf '%s\n' \
+            "小白学 Python v${VERSION} 稳定版 APK：简体中文 / English / Français / Español / 粵語五语言，78 节课程与 165 道自动判题。" \
+            "" \
+            "## 这个文件可以自己核对" \
+            "" \
+            "| 项目 | 值 |" \
+            "| --- | --- |" \
+            "| 文件 | \`${ASSET}\` |" \
+            "| 大小 | ${SIZE} 字节 |" \
+            "| SHA-256 | \`${SHA}\` |" \
+            "| 证书 SHA-256 | \`${CERT}\` |" \
+            "| 构建 | https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} |" \
+            "" \
+            "**签名说明**：${SIGN_NOTE}" \
+            "" \
+            "**校验方法**：下载后执行 \`shasum -a 256 ${ASSET}\`（Windows：\`certutil -hashfile ${ASSET} SHA256\`），与上表一致即为同一文件。" \
+            "" \
+            "Copyright (c) 2026 tsunmi. Licensed under the Tsunmi Source Available License v3.5: https://github.com/Prog-Tsunmi/About-Me/blob/main/LICENSE")
+
           RELEASE_FLAGS="--latest"
           case "$VERSION" in *-*) RELEASE_FLAGS="--prerelease" ;; esac
-          ASSET="python-course-${VERSION}-debug.apk"
-          cp dist/app-debug.apk "$ASSET"
           gh release view "$TAG" > /dev/null 2>&1 || \
             gh release create "$TAG" --title "$TITLE" --notes "$NOTES" $RELEASE_FLAGS
-          gh release upload "$TAG" "$ASSET" --clobber
+          gh release edit "$TAG" --notes "$NOTES"
+          gh release upload "$TAG" "dist/${ASSET}" "dist/${ASSET}.sha256" --clobber
