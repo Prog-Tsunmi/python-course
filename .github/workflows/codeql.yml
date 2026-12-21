@@ -50,7 +50,7 @@ jobs:
         persist-credentials: false
 
     - name: Initialize CodeQL
-      uses: github/codeql-action/init@89716f1c7b395d312f59b6b513cd0a36c87abca5 # v4
+      uses: github/codeql-action/init@ae92842b0e1a71cb1096410484456aebdbfe6541 # v4
       with:
         languages: ${{ matrix.language }}
         build-mode: ${{ matrix.build-mode }}
