@@ -19,7 +19,7 @@
     "android:patch": "node tools/patch-android.mjs"
   },
   "overrides": {
-    "tar": "^8.1.8"
+    "tar": "^8.2.3"
   },
   "engines": {
     "node": ">=22"
